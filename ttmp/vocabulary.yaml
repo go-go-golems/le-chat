@@ -7,6 +7,14 @@ topics:
       description: Backend implementation and systems
     - slug: websocket
       description: WebSocket streaming and realtime transport
+    - slug: agents
+      description: AI agents, autonomous systems
+    - slug: event-streaming
+      description: Event-driven streaming architectures
+    - slug: framework
+      description: Software frameworks and libraries
+    - slug: llm
+      description: Large Language Models
 docTypes:
     - slug: index
       description: Ticket index document
