@@ -1,0 +1,18 @@
+topics:
+    - slug: chat
+      description: Chat systems and workflows
+    - slug: architecture
+      description: Architecture and design analysis
+    - slug: backend
+      description: Backend implementation and systems
+    - slug: websocket
+      description: WebSocket streaming and realtime transport
+docTypes:
+    - slug: index
+      description: Ticket index document
+intent:
+    - slug: long-term
+      description: Long-lived analysis or reference work
+status:
+    - slug: active
+      description: Active work in progress or active reference material
