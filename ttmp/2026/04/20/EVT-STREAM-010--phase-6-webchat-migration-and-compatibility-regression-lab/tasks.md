@@ -37,7 +37,7 @@
 - [x] Capture transcript and/or artifact evidence for the migrated flow.
 
 ### Slice F — Sever pkg/webchat from the live path and finalize the playbook
-- [ ] Remove `pkg/webchat` from the live runtime path for the migrated scenario.
+- [x] Remove `pkg/webchat` from the live runtime path for the migrated scenario.
 - [ ] Capture historical expectation transcripts for the key `cmd/web-chat` flows being replaced.
 - [ ] Capture new `evtstream`-backed transcripts for the same flows.
 - [ ] Build Phase 6 Systemlab page as a migration/regression inspection console.
@@ -46,7 +46,7 @@
 
 ## Exit Criteria
 
-- [ ] `cmd/web-chat` runs on top of `evtstream` for at least one end-to-end real scenario.
+- [x] `cmd/web-chat` runs on top of `evtstream` for at least one end-to-end real scenario.
 - [ ] The new path preserves the required user-visible behaviors or documents intentional divergences explicitly.
 - [ ] Systemlab Phase 6 demonstrates the migration with transcript-backed evidence.
 - [ ] Automated tests and regression fixtures cover the main migration invariants.

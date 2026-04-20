@@ -23,7 +23,7 @@ RelatedFiles:
       Note: Concrete execution checklist for the ticket.
 ExternalSources: []
 Summary: "Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints."
-LastUpdated: 2026-04-20T13:40:00-04:00
+LastUpdated: 2026-04-20T15:15:00-04:00
 WhatFor: "Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work."
 WhenToUse: "When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups."
 ---
@@ -675,3 +675,153 @@ jq '.sessionId,.status,.ordinal,.entities[0].payload.text' \
   - `pinocchio/cmd/web-chat/app/server_test.go`
 - Captured artifact:
   - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/02-migrated-session-snapshot.json`
+
+## Step 7: Remove pkg/webchat from the default live cmd/web-chat runtime wiring
+
+After the frontend and persistence slices, the default `cmd/web-chat` runtime was still booting the legacy `pkg/webchat` server and only using the canonical `evtstream` path as an added sidecar. That was no longer the right default once the main frontend already spoke the canonical contract. In this slice I removed `pkg/webchat` from the default live wiring in `main.go`, served the embedded UI directly, and made the canonical app-owned routes the real default runtime path.
+
+This slice also revealed an important packaging detail: the embedded `static/dist` frontend bundle had to be rebuilt, otherwise the command still served an old frontend that tried to call `/chat`, `/ws`, and `/api/timeline`. Once I rebuilt the bundle, the backend and embedded frontend aligned again and the live server behaved like the migrated stack rather than the transitional dev-server flow.
+
+### Prompt Context
+
+**User prompt (verbatim):** "Ok, continue."
+
+**Assistant interpretation:** Continue into the next migration slice after the persistence work by severing the remaining live-path dependency on `pkg/webchat` in the real `cmd/web-chat` command.
+
+**Inferred user intent:** Make the canonical `evtstream` path the actual default runtime owner instead of leaving the old webchat server in place behind the scenes.
+
+**Commit (code):** 781997ab53947d726fc436571db3804acc5670ef — "refactor(web-chat): cut over live runtime to canonical app"
+
+### What I did
+- Reworked `pinocchio/cmd/web-chat/main.go` so the command now:
+  - builds the canonical `cmd/web-chat/app` server,
+  - mounts profile APIs plus canonical `/api/chat/...` routes,
+  - serves embedded UI assets directly,
+  - owns its own `http.Server` lifecycle instead of delegating to `pkg/webchat.Server`.
+- Added focused helper functions in `main.go` for:
+  - runtime config JS serving,
+  - static UI serving,
+  - root-prefix mounting,
+  - HTTP server lifecycle/shutdown.
+- Added focused runtime tests in:
+  - `pinocchio/cmd/web-chat/main_runtime_test.go`
+- Updated `pinocchio/cmd/web-chat/README.md` so the command docs reflect the canonical live contract instead of the old `/chat` + `/ws` + `/api/timeline` flow.
+- Rebuilt the embedded frontend bundle so the live command actually serves the migrated frontend instead of the stale legacy one:
+
+```bash
+cd pinocchio/cmd/web-chat/web && npm run build
+```
+
+- Validated the backend/tests:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+```
+
+- Validated the live server shape with `curl`:
+
+```bash
+cat >/tmp/webchat-profiles-slice-f.yaml <<'YAML'
+slug: default
+profiles:
+  gpt-5-nano-low:
+    slug: gpt-5-nano-low
+    extensions:
+      pinocchio.webchat_runtime@v1:
+        system_prompt: You are gpt-5-nano-low.
+YAML
+
+cd pinocchio && nohup go run ./cmd/web-chat web-chat --addr 127.0.0.1:18109 --profile-registries /tmp/webchat-profiles-slice-f.yaml >/tmp/web-chat-18109.log 2>&1 &
+curl -s -o /tmp/webchat-root-18109.html -w '%{http_code}\n' http://127.0.0.1:18109/
+curl -s -o /tmp/webchat-legacy-chat-18109.out -w '%{http_code}\n' -H 'content-type: application/json' -d '{"prompt":"hello"}' http://127.0.0.1:18109/chat
+curl -s -o /tmp/webchat-timeline-18109.out -w '%{http_code}\n' 'http://127.0.0.1:18109/api/timeline?conv_id=x'
+```
+
+- Browser-validated the cutover build directly against the Go server at `http://127.0.0.1:18109/`:
+  - sent `Explain ordinals in plain language`,
+  - confirmed the URL now used `?sessionId=...`,
+  - confirmed the finished assistant response rendered,
+  - reloaded the same URL and confirmed snapshot restoration,
+  - confirmed no new console warnings/errors on the successful cutover run.
+- Captured artifacts:
+  - `reference/03-live-runtime-session-snapshot.json`
+  - `reference/04-live-route-cutover-checks.json`
+
+### Why
+- The migrated stack should be the real stack once the frontend already depends on it.
+- Leaving `pkg/webchat` in the default runtime path made the application harder to reason about and blurred whether the cutover had actually happened.
+- The command needed a direct UI/static serving path so route ownership would match the architecture we were documenting.
+
+### What worked
+- Focused `cmd/web-chat` tests still passed after removing the legacy live runtime wiring.
+- The route cutover behaved as intended:
+  - `/` returned `200`,
+  - `/api/chat/sessions` returned `200`,
+  - legacy `/chat` returned `404`,
+  - legacy `/api/timeline` returned `404`.
+- After rebuilding the frontend bundle, the live server used the canonical session-based frontend correctly.
+- Browser validation against the direct Go server worked end to end and restored the session after reload.
+
+### What didn't work
+- The first live-server browser attempt failed because the embedded built frontend bundle was stale and still tried to call legacy endpoints.
+- Playwright/console evidence from that failed attempt showed the old frontend was still using:
+  - `/api/timeline?conv_id=...`
+  - `/ws?conv_id=...`
+  - `/chat`
+
+That failure was solved by rebuilding the frontend bundle with `npm run build` before rerunning the live server.
+
+### What I learned
+- Severing the runtime path is not only a Go/backend change; it also depends on the embedded frontend build artifact being current.
+- The default command wiring is now much easier to explain because route ownership lines up with the Phase 6 design docs.
+- The migrated flow now works directly from the Go-served embedded UI, not only from the Vite dev server.
+
+### What was tricky to build
+- The subtle part was static/UI serving. `pkg/webchat.UIHandler()` had been quietly doing both asset serving and index fallback, so removing the legacy server meant I had to recreate only the pieces the canonical app still needs.
+- Another subtlety was making the SPA fallback not swallow missing API routes. The new static handler needed to serve index HTML for real browser paths while still letting unknown `/api/...` requests return `404`.
+
+### What warrants a second pair of eyes
+- Review `pinocchio/cmd/web-chat/main.go`, especially the new direct static serving and root-prefix mounting helpers.
+- Review whether any future debug-only path still needs to be reintroduced explicitly, or whether the live runtime should remain canonical-only and move debug inspection into the planned Phase 6 Systemlab page.
+- Review the updated `cmd/web-chat/README.md` to ensure it accurately describes the live route contract after the cutover.
+
+### What should be done in the future
+- Capture historical and new transcripts for the old vs new flow comparison.
+- Build the Phase 6 Systemlab migration/regression inspection page.
+- Tag observed differences as preserve / change / drop and bug / intentional / follow-up.
+- Decide whether any debug surfaces should be reintroduced through app-owned canonical tooling rather than through `pkg/webchat`.
+
+### Code review instructions
+- Start with:
+  - `pinocchio/cmd/web-chat/main.go`
+  - `pinocchio/cmd/web-chat/main_runtime_test.go`
+  - `pinocchio/cmd/web-chat/README.md`
+- Validate with:
+
+```bash
+cd pinocchio/cmd/web-chat/web && npm run build
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+```
+
+- Optional live validation:
+
+```bash
+cd pinocchio && go run ./cmd/web-chat web-chat --addr 127.0.0.1:18109 --profile-registries /tmp/webchat-profiles-slice-f.yaml
+```
+
+Then open `http://127.0.0.1:18109/`, send a prompt, and confirm that:
+- the URL uses `?sessionId=...`,
+- the response renders,
+- `/chat` returns `404`,
+- `/api/timeline` returns `404`.
+
+### Technical details
+- Main runtime rewiring:
+  - `pinocchio/cmd/web-chat/main.go`
+- Focused runtime tests:
+  - `pinocchio/cmd/web-chat/main_runtime_test.go`
+- Updated command doc:
+  - `pinocchio/cmd/web-chat/README.md`
+- Live validation artifacts:
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/03-live-runtime-session-snapshot.json`
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/04-live-route-cutover-checks.json`

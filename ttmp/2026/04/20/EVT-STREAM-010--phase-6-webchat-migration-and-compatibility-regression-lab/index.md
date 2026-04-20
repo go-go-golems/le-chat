@@ -40,6 +40,8 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 - **`design-doc/05-canonical-web-contract-and-package-layout.md`** — concrete target package seams and canonical HTTP/websocket contract for the next `cmd/web-chat` implementation slices.
 - **`reference/01-investigation-diary.md`** — detailed implementation diary tracking the execution of the port slice by slice, including commands, failures, tests, and review notes.
 - **`reference/02-migrated-session-snapshot.json`** — captured snapshot from the migrated canonical path after a real browser-driven prompt flow.
+- **`reference/03-live-runtime-session-snapshot.json`** — captured snapshot from the post-cutover live runtime path after the legacy `/chat` and `/api/timeline` routes were removed from the default app wiring.
+- **`reference/04-live-route-cutover-checks.json`** — machine-readable route check showing canonical routes returning success while legacy `/chat` and `/api/timeline` return `404` in the cutover build.
 
 ## Status
 
