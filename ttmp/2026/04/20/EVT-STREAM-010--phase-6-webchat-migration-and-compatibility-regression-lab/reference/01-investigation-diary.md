@@ -23,7 +23,7 @@ RelatedFiles:
       Note: Concrete execution checklist for the ticket.
 ExternalSources: []
 Summary: "Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints."
-LastUpdated: 2026-04-20T15:15:00-04:00
+LastUpdated: 2026-04-20T16:20:00-04:00
 WhatFor: "Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work."
 WhenToUse: "When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups."
 ---
@@ -825,3 +825,108 @@ Then open `http://127.0.0.1:18109/`, send a prompt, and confirm that:
 - Live validation artifacts:
   - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/03-live-runtime-session-snapshot.json`
   - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/04-live-route-cutover-checks.json`
+
+## Step 8: Capture legacy-vs-canonical flow evidence and tag the differences
+
+Once the live runtime cutover landed, the next useful slice was not more route surgery. It was evidence. I wanted one deterministic comparison that shows what changed between the replaced legacy flow and the canonical evtstream-backed flow, and I wanted that comparison to live both as machine-readable artifacts and as a reviewer-friendly note inside the ticket.
+
+To do that, I added a focused migration comparison regression test under `cmd/web-chat`. It spins a legacy harness and a canonical harness, captures one happy path for each, and optionally writes JSON artifacts into the ticket workspace when an environment variable is set. Then I used those captures to write a comparison note that classifies the observed differences as preserve / change / drop and intentional / follow-up.
+
+### Prompt Context
+
+**User prompt (verbatim):** "Ok, continue."
+
+**Assistant interpretation:** Continue to the next planned slice after the live cutover by capturing comparable old-vs-new migration evidence and summarizing the differences.
+
+**Inferred user intent:** Turn the migration from “it seems to work” into reviewable transcript-backed evidence.
+
+**Commit (code):** 555eb3e08f93552eff81875ffd5bd1fd4f7d907b — "test(web-chat): add legacy vs canonical migration capture"
+
+### What I did
+- Added a focused regression/comparison test:
+  - `pinocchio/cmd/web-chat/migration_comparison_test.go`
+- The new test captures:
+  - legacy `/chat` + `/ws` + `/api/timeline` happy path behavior using a deterministic harness,
+  - canonical `/api/chat/sessions` + `/api/chat/ws` + `/api/chat/sessions/:sessionId` happy path behavior.
+- The test asserts key invariants:
+  - legacy route family uses `/chat/default` and `conv_id` websocket attachment,
+  - canonical route family uses session creation + session submit + explicit websocket subscribe,
+  - both flows produce the same visible assistant text for the deterministic prompt.
+- Added optional artifact export via:
+
+```bash
+WEBCHAT_MIGRATION_CAPTURE_DIR=/path/to/reference-dir
+```
+
+- Used that export path to capture:
+  - `reference/05-legacy-flow-transcript.json`
+  - `reference/06-canonical-flow-transcript.json`
+- Wrote a reviewer-facing comparison note:
+  - `reference/07-legacy-vs-canonical-flow-comparison.md`
+
+### Why
+- The ticket still needed concrete “before vs after” evidence for the flow that was replaced.
+- A deterministic harness is better than ad hoc screenshots for this purpose because the outputs remain stable and diffable.
+- The preserve/change/drop matrix becomes much more actionable once it is attached to concrete captured evidence instead of only architecture prose.
+
+### What worked
+- The comparison harness test passed and was strong enough to exercise both route families in one place.
+- Artifact export into the ticket workspace worked cleanly through an env var instead of hard-coding workspace paths into the test.
+- The captured evidence clearly shows the intended migration shape:
+  - legacy `/chat/default` + `/ws?conv_id=...` + `/api/timeline`,
+  - canonical `/api/chat/sessions` + `/api/chat/ws` subscribe + `/api/chat/sessions/:sessionId`.
+- Both captures produced the same final visible assistant text for the deterministic prompt.
+
+### What didn't work
+- The first draft of the new test file failed to build because I had left several unused imports in place.
+
+After removing those imports and rerunning `gofmt`, the comparison test passed.
+
+### What I learned
+- The migration evidence is much easier to reason about when the old and new flow are captured with the same prompt and the same deterministic output expectation.
+- The biggest differences now visible in the evidence are exactly the ones Phase 6 said should change: identity model, route family, websocket subscription model, and hydration endpoint.
+- The remaining open work after this slice is increasingly about review tooling and final documentation, not about proving that the canonical flow can replace the legacy one.
+
+### What was tricky to build
+- The subtle part was choosing the right legacy harness. I wanted a legacy flow that still reflected the old route and websocket contract, but without depending on real inference or brittle runtime state. Reusing the deterministic harness approach from the timeline/LLM projection tests gave me a stable comparison surface.
+- Another subtlety was avoiding ticket-path coupling inside the Go test. The env-var export approach kept the test reusable while still letting me dump concrete artifacts into `le-chat` when needed.
+
+### What warrants a second pair of eyes
+- Review `pinocchio/cmd/web-chat/migration_comparison_test.go` to make sure the chosen invariants are the right long-term regression checks for Phase 6.
+- Review `reference/07-legacy-vs-canonical-flow-comparison.md` to confirm the preserve/change/drop classifications match team expectations.
+
+### What should be done in the future
+- Build the Phase 6 Systemlab migration/regression inspection page and feed these captures into it.
+- Write the final cutover recommendation and removal plan for any remaining legacy runtime/testing/documentation surfaces.
+- Later, add a separate real-inference comparison slice once the canonical app path is wired to actual profile-resolved inference rather than the deterministic chat engine.
+
+### Code review instructions
+- Start with the new regression test:
+  - `pinocchio/cmd/web-chat/migration_comparison_test.go`
+- Validate with:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat -run TestMigrationComparison_LegacyAndCanonicalHappyPath -count=1 -v
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+```
+
+- To export fresh artifacts into the ticket workspace:
+
+```bash
+cd pinocchio && \
+  WEBCHAT_MIGRATION_CAPTURE_DIR=/home/manuel/workspaces/2026-04-07/extract-webchat/le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference \
+  go test ./cmd/web-chat -run TestMigrationComparison_LegacyAndCanonicalHappyPath -count=1
+```
+
+- Then read:
+  - `reference/05-legacy-flow-transcript.json`
+  - `reference/06-canonical-flow-transcript.json`
+  - `reference/07-legacy-vs-canonical-flow-comparison.md`
+
+### Technical details
+- New regression test:
+  - `pinocchio/cmd/web-chat/migration_comparison_test.go`
+- Exported artifacts:
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/05-legacy-flow-transcript.json`
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/06-canonical-flow-transcript.json`
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/07-legacy-vs-canonical-flow-comparison.md`

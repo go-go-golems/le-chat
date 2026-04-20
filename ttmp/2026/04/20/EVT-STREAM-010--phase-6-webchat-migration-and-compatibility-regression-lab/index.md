@@ -42,6 +42,9 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 - **`reference/02-migrated-session-snapshot.json`** — captured snapshot from the migrated canonical path after a real browser-driven prompt flow.
 - **`reference/03-live-runtime-session-snapshot.json`** — captured snapshot from the post-cutover live runtime path after the legacy `/chat` and `/api/timeline` routes were removed from the default app wiring.
 - **`reference/04-live-route-cutover-checks.json`** — machine-readable route check showing canonical routes returning success while legacy `/chat` and `/api/timeline` return `404` in the cutover build.
+- **`reference/05-legacy-flow-transcript.json`** — deterministic harness capture of the legacy `/chat` + `/ws` + `/api/timeline` flow used as historical expectation evidence.
+- **`reference/06-canonical-flow-transcript.json`** — deterministic harness capture of the canonical session-based `/api/chat/...` flow.
+- **`reference/07-legacy-vs-canonical-flow-comparison.md`** — preserve/change/drop comparison that tags the observed flow differences as intentional, preserved, dropped, or still needing follow-up.
 
 ## Status
 

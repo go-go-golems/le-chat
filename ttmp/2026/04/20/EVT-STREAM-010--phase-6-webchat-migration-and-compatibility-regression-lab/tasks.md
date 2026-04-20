@@ -38,10 +38,10 @@
 
 ### Slice F — Sever pkg/webchat from the live path and finalize the playbook
 - [x] Remove `pkg/webchat` from the live runtime path for the migrated scenario.
-- [ ] Capture historical expectation transcripts for the key `cmd/web-chat` flows being replaced.
-- [ ] Capture new `evtstream`-backed transcripts for the same flows.
+- [x] Capture historical expectation transcripts for the key `cmd/web-chat` flows being replaced.
+- [x] Capture new `evtstream`-backed transcripts for the same flows.
 - [ ] Build Phase 6 Systemlab page as a migration/regression inspection console.
-- [ ] Tag each difference as preserve / change / drop, intentional / bug / follow-up.
+- [x] Tag each difference as preserve / change / drop, intentional / bug / follow-up.
 - [ ] Document the final cutover recommendation and the removal plan for remaining `pkg/webchat` runtime dependencies.
 
 ## Exit Criteria
