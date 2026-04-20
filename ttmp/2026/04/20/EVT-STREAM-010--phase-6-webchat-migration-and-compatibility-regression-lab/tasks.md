@@ -17,10 +17,10 @@
 - [x] Switch Systemlab Phase 4 to consume the app-grade package if that is the cleanest proof of the new package shape.
 
 ### Slice C — Canonical backend handlers inside cmd/web-chat
-- [ ] Introduce app-owned evtstream-backed chat services/handlers inside `cmd/web-chat`.
-- [ ] Wire canonical submit, snapshot, and websocket handler paths to the new evtstream-backed services.
-- [ ] Keep the migration seam narrow enough that one end-to-end path can be exercised without a big-bang rewrite.
-- [ ] Add focused Go tests for the new handler/service layer.
+- [x] Introduce app-owned evtstream-backed chat services/handlers inside `cmd/web-chat`.
+- [x] Wire canonical submit, snapshot, and websocket handler paths to the new evtstream-backed services.
+- [x] Keep the migration seam narrow enough that one end-to-end path can be exercised without a big-bang rewrite.
+- [x] Add focused Go tests for the new handler/service layer.
 
 ### Slice D — Frontend client-layer cutover
 - [ ] Update the frontend client layer to the new canonical backend contract.

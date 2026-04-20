@@ -23,7 +23,7 @@ RelatedFiles:
       Note: Concrete execution checklist for the ticket.
 ExternalSources: []
 Summary: "Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints."
-LastUpdated: 2026-04-20T12:35:00-04:00
+LastUpdated: 2026-04-20T13:05:00-04:00
 WhatFor: "Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work."
 WhenToUse: "When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups."
 ---
@@ -338,3 +338,98 @@ cd le-chat && git commit -m "docs(evt-stream): freeze phase 6 canonical contract
 - Tasks completed by this doc slice:
   - target package layout
   - canonical submit/snapshot/websocket/profile contract
+
+## Step 4: Add canonical evtstream-backed handlers inside cmd/web-chat
+
+With the package shape and canonical contract frozen, the next slice could finally touch the real application shell. The goal here was not to replace the entire old `cmd/web-chat` runtime in one move. The goal was to add a narrow, app-owned evtstream-backed path inside the real command so the migration becomes concrete in code.
+
+I introduced a new `cmd/web-chat/app` package with canonical handlers for session creation, prompt submission, session snapshot reads, and websocket attachment. Then I mounted those routes into the real command under `/api/chat/sessions` and `/api/chat/ws`, while leaving the legacy `pkg/webchat` path intact for now. This keeps the seam narrow and gives the frontend a real backend target for the next slice.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Continue with the next implementation slice after the contract freeze, adding the first real evtstream-backed handlers to `cmd/web-chat` itself.
+
+**Inferred user intent:** Move from planning into actual application cutover work without attempting a destabilizing big-bang rewrite.
+
+**Commit (code):** 1321dd10a7bdcf7d06753870dc82da9b6ba12831 — "feat(web-chat): add canonical evtstream handlers"
+
+### What I did
+- Added a new app-owned backend package under `pinocchio/cmd/web-chat/app/`:
+  - `contracts.go`
+  - `server.go`
+  - `server_test.go`
+- Implemented canonical handlers for:
+  - `POST /api/chat/sessions`
+  - `POST /api/chat/sessions/:sessionId/messages`
+  - `GET /api/chat/sessions/:sessionId`
+  - `GET /api/chat/ws`
+- Backed those handlers with the new app-grade `pkg/evtstream/apps/chat` package and the existing websocket transport.
+- Mounted the new handlers into the real `cmd/web-chat` command in `pinocchio/cmd/web-chat/main.go`.
+- Added focused handler/websocket tests in `cmd/web-chat/app/server_test.go`.
+- Ran focused validation:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/app ./cmd/web-chat -run 'Test(CreateSession|SubmitAndSnapshot|WebSocketSnapshotAndLiveEvent)' -count=1
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+```
+
+### Why
+- The port needed to become real inside the actual application shell.
+- The frontend cannot be updated meaningfully until there is a real canonical backend path to talk to.
+- Adding the new handlers in parallel lets us validate the new path without immediately deleting the old one.
+
+### What worked
+- The new `cmd/web-chat/app` package was enough to keep the new logic app-owned and separate from `pkg/webchat/http`.
+- The canonical routes could be mounted into `main.go` without disturbing the existing legacy routes.
+- Focused tests for session creation, submit/snapshot, and websocket snapshot/live behavior all passed.
+- The broader `go test ./cmd/web-chat/... -count=1` validation also passed.
+
+### What didn't work
+- N/A in the implementation itself. This slice went through more cleanly than the prior code slice.
+- I still did not rely on the repository-wide pre-commit hook because the repo has unrelated existing failures and noise outside the narrow slice.
+
+### What I learned
+- The app-owned handler layer is a manageable seam. It is feasible to introduce the new path inside the real command without immediately ripping out the old one.
+- The websocket transport is already good enough to power the first real app-owned path.
+- The next real bottleneck is now the frontend client-layer cutover, not backend handler feasibility.
+
+### What was tricky to build
+- The main tricky point was deciding how much of the “final” architecture to build now versus later. I intentionally kept this slice narrow: enough to expose the new canonical path in the real command, but not yet enough to drag profile/runtime integration and frontend cutover into the same commit.
+- Another subtle point was the websocket contract. The existing transport still emits its current transport-level frames, including `hello`, so the canonical app contract is now partially real in code but not yet fully aligned with the frontend-facing documentation. That is acceptable for this slice, but it is something to watch in the next frontend/contract-alignment step.
+
+### What warrants a second pair of eyes
+- Review the `cmd/web-chat/app/server.go` handler package to make sure it is the right permanent ownership seam rather than just a temporary bucket.
+- Review whether the canonical websocket path should keep the current transport-level `hello` behavior or whether the app layer should later suppress/reshape it before the frontend cutover is finalized.
+
+### What should be done in the future
+- Update the frontend client layer to use the new canonical routes.
+- Decide whether session creation stays as an explicit backend route or whether the frontend should mint session ids client-side.
+- Tighten the canonical websocket/frame contract if needed before the frontend migration is finalized.
+
+### Code review instructions
+- Start in:
+  - `pinocchio/cmd/web-chat/app/server.go`
+  - `pinocchio/cmd/web-chat/app/server_test.go`
+- Then inspect:
+  - `pinocchio/cmd/web-chat/main.go`
+- Validate with:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/app ./cmd/web-chat -run 'Test(CreateSession|SubmitAndSnapshot|WebSocketSnapshotAndLiveEvent)' -count=1
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+```
+
+### Technical details
+- New app-owned handler package:
+  - `pinocchio/cmd/web-chat/app/contracts.go`
+  - `pinocchio/cmd/web-chat/app/server.go`
+  - `pinocchio/cmd/web-chat/app/server_test.go`
+- Real command wiring updated in:
+  - `pinocchio/cmd/web-chat/main.go`
+- New canonical routes mounted in the real app:
+  - `POST /api/chat/sessions`
+  - `POST /api/chat/sessions/:sessionId/messages`
+  - `GET /api/chat/sessions/:sessionId`
+  - `GET /api/chat/ws`
