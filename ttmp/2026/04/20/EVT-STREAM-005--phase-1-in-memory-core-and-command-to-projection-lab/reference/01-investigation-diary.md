@@ -156,3 +156,73 @@ FAIL	github.com/go-go-golems/pinocchio/pkg/cmds/profilebootstrap
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/pkg/evtstream/hub.go`
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/pkg/evtstream/hydration/memory/store.go`
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/lab_environment.go`
+
+## Step 2: Move the Phase 1 page into dedicated frontend modules
+
+Once the initial lab was working, I did a maintainability follow-up on the Systemlab browser code. Even with only one real lab implemented, the Phase 1 UI had already started to justify its own file boundary, and future labs would have compounded that quickly.
+
+I therefore moved the Phase 1 browser-side behavior out of the single HTML file and into a dedicated partial plus a dedicated page module. This keeps the lab behavior readable and makes future phase pages follow the same pattern instead of accumulating into a single global script.
+
+### Prompt Context
+
+**User prompt (verbatim):** "Continue, make sure to split the js and potentially html into multiple files so that we don't end up with huge files for system lab?"
+
+**Assistant interpretation:** Continue the implementation by restructuring the Systemlab browser code so the current Phase 1 lab logic lives in smaller frontend files rather than one large HTML document.
+
+**Inferred user intent:** The user wants the Systemlab app to scale cleanly as more labs are added, especially on the frontend side where monolithic files would become hard to review and extend.
+
+**Commit (code):** ef3165eb85bdb736bd95d37bcfc90cb45059a869 — "refactor(systemlab): split frontend into modular assets"
+
+### What I did
+- Moved the Phase 1 page markup into `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/partials/phase1.html`.
+- Moved the Phase 1 page behavior into `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/pages/phase1.js`.
+- Added shared frontend helpers in:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/api.js`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/dom.js`
+- Added a small bootstrap layer in `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/main.js` that loads page partials, wires navigation, and initializes the Overview and Phase 1 pages.
+- Verified that the split did not break the Phase 1 lab flow by loading the page in a browser context and switching between Overview and Phase 1.
+
+### Why
+- Phase 1 is the first true interactive lab, so it is the point where UI structure starts to matter.
+- Per-page modules make it easier to grow new labs without creating regressions in unrelated page code.
+- The frontend split mirrors the phase-oriented documentation structure: one page, one behavior module, one place to extend.
+
+### What worked
+- The Phase 1 page still rendered correctly after moving its markup and behavior out of `index.html`.
+- The shared helpers kept fetch logic and DOM rendering out of the page module, which made the Phase 1 module smaller and more focused.
+- Navigation between Overview and Phase 1 still worked after the split.
+
+### What didn't work
+- No Phase 1-specific failures surfaced in this refactor. The only browser console noise during validation remained the missing favicon request, which is unrelated to the lab logic itself.
+
+### What I learned
+- The page-module split is already paying off with only one real interactive lab, which is a good sign that it is the right pattern for later phases.
+- Keeping API calls and DOM helpers shared avoids the common trap where each page reimplements small browser utilities slightly differently.
+
+### What was tricky to build
+- The trick here was avoiding overengineering. It would have been easy to reach for a bundler or client framework, but that would have added build and review overhead that the current shell does not need. The split into browser-native modules and HTML partials gave the maintainability benefit without changing the backend or developer workflow.
+
+### What warrants a second pair of eyes
+- Whether the current page-module split should become a documented convention for every future Systemlab page.
+- Whether shared render utilities should remain small and ad hoc or gain stronger structure once multiple labs share richer widgets.
+
+### What should be done in the future
+- Keep the next lab page in its own `partials/<page>.html` and `js/pages/<page>.js` pair.
+- If more shared UI pieces appear, add a `js/components/` or `js/widgets/` directory instead of bloating page modules.
+
+### Code review instructions
+- Start with `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/partials/phase1.html` and `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/pages/phase1.js`.
+- Then review `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/api.js` and `static/js/dom.js` for the shared browser helpers.
+- Validate with:
+  - `cd /home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio && go test ./pkg/evtstream/... ./cmd/evtstream-systemlab/...`
+  - `go run ./cmd/evtstream-systemlab --addr :18093`
+  - Open `http://127.0.0.1:18093/#phase1` and confirm the controls and outputs still load.
+
+### Technical details
+- Files introduced for the Phase 1 UI split:
+  - `static/partials/phase1.html`
+  - `static/js/pages/phase1.js`
+  - `static/js/api.js`
+  - `static/js/dom.js`
+  - `static/js/main.js`
+- Browser validation included a Playwright page load and navigation click for the Phase 1 page.

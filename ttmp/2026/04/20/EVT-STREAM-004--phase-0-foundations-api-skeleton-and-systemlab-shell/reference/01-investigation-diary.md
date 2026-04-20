@@ -131,3 +131,88 @@ package github.com/go-go-golems/pinocchio/pkg/evtstream
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/Makefile`
 - Captured artifact:
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/le-chat/ttmp/2026/04/20/EVT-STREAM-004--phase-0-foundations-api-skeleton-and-systemlab-shell/reference/02-systemlab-status.json`
+
+## Step 2: Split the Systemlab frontend into modular assets before it grows
+
+After the initial shell landed, I did a small but important maintainability pass on the browser UI. The immediate concern was that future Phase 2 through Phase 6 labs would quickly turn `static/index.html` into an oversized file with inline styles, inline JavaScript, and page-specific markup all mixed together.
+
+I therefore moved the Systemlab shell to a modular static layout now, while it is still small. The result is that the app shell, shared styling, page partials, shared JavaScript helpers, and per-page logic each live in their own files, making it much easier to add new labs without producing one large unreviewable blob.
+
+### Prompt Context
+
+**User prompt (verbatim):** "Continue, make sure to split the js and potentially html into multiple files so that we don't end up with huge files for system lab?"
+
+**Assistant interpretation:** Continue refining the Systemlab implementation, specifically by breaking the current browser UI into smaller frontend files so future lab work does not accumulate in one monolithic HTML file.
+
+**Inferred user intent:** The user wants the Systemlab app to remain maintainable as more phases are implemented, so structural cleanup should happen now rather than after the UI becomes large and brittle.
+
+**Commit (code):** ef3165eb85bdb736bd95d37bcfc90cb45059a869 — "refactor(systemlab): split frontend into modular assets"
+
+### What I did
+- Replaced the inline-style and inline-script version of `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/index.html` with a lightweight shell document.
+- Added shared styling in `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/app.css`.
+- Split page markup into partials:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/partials/overview.html`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/partials/phase1.html`
+- Split JavaScript into modules:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/main.js`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/api.js`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/dom.js`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/pages/overview.js`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/pages/phase1.js`
+- Updated `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/README.md` with the intended frontend file layout and the rule that new labs should add a new partial + page module instead of expanding one global file.
+- Validated the split by running the server, fetching static assets directly with `curl`, and opening the page with Playwright to confirm that both the overview page and the Phase 1 page still render.
+
+### Why
+- Every additional lab would otherwise have appended more HTML, CSS, and JavaScript into one file.
+- Per-page files are a better fit for the Systemlab concept because each phase page is meant to become its own feature exerciser.
+- Doing the split early avoids churn later when more labs exist and the single-file structure is harder to unwind.
+
+### What worked
+- The embedded static server served the new CSS, partial HTML, and JavaScript module files without any backend changes.
+- The browser UI still rendered correctly after the split.
+- The Phase 1 page still loaded and displayed its controls and outputs after being moved into a partial plus page module.
+- The structure now has a clear place for future pages to grow.
+
+### What didn't work
+- There were no code-level failures in this refactor after the split landed. The only browser console error observed during Playwright validation was the expected missing favicon request:
+
+```text
+[ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:18093/favicon.ico:0
+```
+
+### What I learned
+- The built-in static file server and embedded assets are enough for a clean modular frontend as long as the structure is kept simple.
+- HTML partial loading is a good middle ground here: it avoids a frontend build tool while still preventing `index.html` from becoming a dumping ground.
+
+### What was tricky to build
+- The main subtlety was choosing a split that improves maintainability without inventing a heavier frontend stack. The solution was to keep everything static-file-based and browser-native: `type="module"` JavaScript, fetched partial HTML, and a shared CSS file. That gives us modularity without introducing npm, bundling, or a second build pipeline for the shell.
+
+### What warrants a second pair of eyes
+- Whether partial-per-page is the right long-term unit or whether later labs should move to a small client-side component library.
+- Whether we want to add a trivial `/favicon.ico` to silence the harmless browser 404.
+
+### What should be done in the future
+- Add one partial + one page module per new phase page so the structure stays flat and reviewable.
+- If multiple pages start sharing richer widgets, extract a `widgets/` or `components/` layer rather than pushing logic back into `main.js`.
+
+### Code review instructions
+- Start with `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/index.html` to verify it is now just the shell.
+- Then review `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/evtstream-systemlab/static/js/main.js`, `static/js/api.js`, and `static/js/pages/phase1.js`.
+- Validate with:
+  - `cd /home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio && go test ./pkg/evtstream/... ./cmd/evtstream-systemlab/...`
+  - `go run ./cmd/evtstream-systemlab --addr :18093`
+  - Open `http://127.0.0.1:18093/` and switch between Overview and Phase 1.
+
+### Technical details
+- Static asset layout introduced:
+  - `static/index.html`
+  - `static/app.css`
+  - `static/partials/*.html`
+  - `static/js/*.js`
+  - `static/js/pages/*.js`
+- Browser validation performed with:
+  - `curl -sf http://127.0.0.1:18092/`
+  - `curl -sf http://127.0.0.1:18092/partials/overview.html`
+  - `curl -sf http://127.0.0.1:18092/js/main.js`
+  - Playwright navigation to `http://127.0.0.1:18093/`
