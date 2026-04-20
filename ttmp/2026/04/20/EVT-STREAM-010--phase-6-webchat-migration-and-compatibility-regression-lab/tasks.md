@@ -32,9 +32,9 @@
 
 ### Slice E — Hydration, reconnect, and correctness
 - [x] Replace websocket live delivery with the new transport path in the real app flow.
-- [ ] Replace hydration / restart behavior with the new store and hub path.
+- [x] Replace hydration / restart behavior with the new store and hub path.
 - [x] Prove one reload/reconnect scenario end to end against the new stack.
-- [ ] Capture transcript and/or artifact evidence for the migrated flow.
+- [x] Capture transcript and/or artifact evidence for the migrated flow.
 
 ### Slice F — Sever pkg/webchat from the live path and finalize the playbook
 - [ ] Remove `pkg/webchat` from the live runtime path for the migrated scenario.

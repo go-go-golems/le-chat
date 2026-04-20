@@ -23,7 +23,7 @@ RelatedFiles:
       Note: Concrete execution checklist for the ticket.
 ExternalSources: []
 Summary: "Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints."
-LastUpdated: 2026-04-20T13:25:00-04:00
+LastUpdated: 2026-04-20T13:40:00-04:00
 WhatFor: "Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work."
 WhenToUse: "When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups."
 ---
@@ -579,3 +579,99 @@ Then open `http://127.0.0.1:5174/`, send a prompt, and reload the resulting `?se
   - `pinocchio/pkg/evtstream/apps/chat/chat.go`
 - Browser-validated URL after send:
   - `http://127.0.0.1:5174/?sessionId=da138fa3-7f5a-497d-be95-04ce86ff6154`
+
+## Step 6: Add SQLite-backed hydration to the canonical app path and capture migrated-flow evidence
+
+At this point the migrated path already worked in memory, including reload within the same running process. The next gap was durability and restart semantics. To close that gap for the canonical app path, I taught the new `cmd/web-chat/app` server to reuse the existing timeline DB/DSN flags and back the canonical evtstream path with the SQLite hydration store when those settings are provided.
+
+I also added a restart-oriented app test and captured one real migrated session snapshot artifact from the browser-driven flow. That means the canonical path now has not only a live browser proof, but also a persistent-store proof and a ticket artifact that can be reviewed later without rerunning the whole app.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Continue through the next correctness slice after the frontend cutover, tightening the migrated path around persistence/reconnect and recording evidence.
+
+**Inferred user intent:** Make the migrated `cmd/web-chat` path credible enough that it is no longer just a transient in-memory demo.
+
+**Commit (code):** b77a4df579418f7ff563d2c18bc13be96b4d303b — "feat(web-chat): add sqlite-backed canonical app path"
+
+### What I did
+- Extended `pinocchio/cmd/web-chat/app/server.go` so the canonical app path can use:
+  - `--timeline-dsn`
+  - `--timeline-db`
+  by constructing a SQLite hydration store for the migrated path when configured.
+- Added `Server.Close()` support so the migrated app path can cleanly close its persistent store.
+- Updated `pinocchio/cmd/web-chat/main.go` to pass timeline DB/DSN settings into the canonical app and defer its close function.
+- Added `TestSQLiteSnapshotPersistsAcrossRestart` in `pinocchio/cmd/web-chat/app/server_test.go` to prove that a migrated session snapshot survives server recreation against the same SQLite file.
+- Captured a real browser-driven migrated session snapshot to:
+  - `le-chat/.../reference/02-migrated-session-snapshot.json`
+- Verified the captured artifact contains:
+  - the real `sessionId`,
+  - `status: finished`,
+  - ordinal `7`,
+  - the final answer text.
+
+### Why
+- A migrated path that only works while one process stays alive is not enough for Phase 6.
+- The real app already has timeline DB/DSN settings, so the canonical path should honor those same deployment knobs rather than introducing a second persistence configuration story.
+- Capturing one artifact in the ticket makes the migration easier to review asynchronously.
+
+### What worked
+- Focused Go validation still passed after introducing SQLite-backed hydration support:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/app ./cmd/web-chat/... -count=1
+```
+
+- The new restart test passed.
+- The canonical app path now supports durable hydration through the existing command settings.
+- The real browser-driven session snapshot was captured successfully and contains the expected finished state.
+
+### What didn't work
+- N/A for this slice. The SQLite-backed extension landed without a meaningful implementation failure.
+
+### What I learned
+- The canonical app path can reuse the existing command’s timeline persistence settings cleanly.
+- Restart correctness is much easier to reason about once the canonical app path and the old app path share the same persistence knobs at the command level.
+- The ticket now has both narrative evidence and machine-readable evidence for the migrated flow.
+
+### What was tricky to build
+- The subtle part was keeping the canonical app path self-contained while still reusing top-level command flags. I wanted the `cmd/web-chat/app` package to stay app-owned and clean, but not to invent a separate persistence configuration interface from the rest of the command.
+- Another small design choice was whether to expose a generic store-construction seam immediately or simply support the existing timeline DB/DSN settings first. For this slice, reusing the command’s existing persistence knobs was the higher-leverage move.
+
+### What warrants a second pair of eyes
+- Review whether the canonical app path should eventually expose a more explicit persistence configuration object rather than using only the top-level timeline DB/DSN flags.
+- Review whether the migrated snapshot artifact is enough, or whether we also want a captured websocket transcript from the canonical browser path in the ticket workspace.
+
+### What should be done in the future
+- Capture a websocket/frame transcript artifact for the migrated path, not only a snapshot artifact.
+- Continue Slice F by pushing more of the live runtime path off `pkg/webchat` and onto the canonical evtstream-backed routes.
+- Decide when the legacy `/chat`, `/ws`, and `/api/timeline` paths should stop being the default live path.
+
+### Code review instructions
+- Start with:
+  - `pinocchio/cmd/web-chat/app/server.go`
+  - `pinocchio/cmd/web-chat/app/server_test.go`
+  - `pinocchio/cmd/web-chat/main.go`
+- Validate with:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/app ./cmd/web-chat/... -count=1
+```
+
+- Inspect artifact:
+
+```bash
+jq '.sessionId,.status,.ordinal,.entities[0].payload.text' \
+  le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/02-migrated-session-snapshot.json
+```
+
+### Technical details
+- Persistence support added in:
+  - `pinocchio/cmd/web-chat/app/server.go`
+  - `pinocchio/cmd/web-chat/main.go`
+- Restart validation added in:
+  - `pinocchio/cmd/web-chat/app/server_test.go`
+- Captured artifact:
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/02-migrated-session-snapshot.json`
