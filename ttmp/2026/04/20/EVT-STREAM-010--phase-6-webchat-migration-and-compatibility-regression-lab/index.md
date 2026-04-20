@@ -20,7 +20,7 @@ RelatedFiles:
       Note: Parent cross-phase implementation guide.
 ExternalSources: []
 Summary: "Phase 6 ports cmd/web-chat onto evtstream, severs pkg/webchat from the live runtime path, and uses transcript-backed regression evidence to produce a disciplined migration playbook."
-LastUpdated: 2026-04-20T07:05:00-04:00
+LastUpdated: 2026-04-20T11:40:00-04:00
 WhatFor: "Track the phase that ports cmd/web-chat onto evtstream and turns the resulting regression evidence into a migration playbook."
 WhenToUse: "When implementing or reviewing the cmd/web-chat cutover off pkg/webchat and onto evtstream."
 ---
@@ -35,6 +35,9 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 
 - **`design-doc/01-phase-6-implementation-plan.md`** — detailed analysis, design, and implementation guide for the `cmd/web-chat` port, including file layout, runtime diagrams, migration slices, and regression-playbook strategy.
 - **`design-doc/02-web-frontend-migration-and-design-guide.md`** — detailed frontend companion guide covering the current web architecture, UX/functionality continuity requirements, new evtstream-facing API direction, and the work needed to port the web client without changing the product feel.
+- **`design-doc/03-current-cmd-web-chat-behavior-inventory.md`** — current-state inventory of the app’s public/runtime behavior, route surface, frontend flow, and legacy assumptions that matter for the cutover.
+- **`design-doc/04-preserve-change-drop-matrix.md`** — explicit decision matrix naming which product behaviors must survive and which legacy runtime/wire behaviors should be replaced or dropped.
+- **`reference/01-investigation-diary.md`** — detailed implementation diary tracking the execution of the port slice by slice, including commands, failures, tests, and review notes.
 
 ## Status
 

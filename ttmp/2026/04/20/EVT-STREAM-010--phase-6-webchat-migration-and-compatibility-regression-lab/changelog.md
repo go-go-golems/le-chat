@@ -10,3 +10,7 @@
 - Added `design-doc/02-web-frontend-migration-and-design-guide.md` as a separate detailed frontend migration/design document covering the current web architecture, UX continuity requirements, integration rewrite strategy, and intern-facing execution guidance.
 - Updated `design-doc/01-phase-6-implementation-plan.md` with a dedicated condensed frontend migration strategy section, explicit frontend work checklist, and a pointer to the detailed companion guide.
 - Revised the Phase 6 docs to remove the proposed runtime compatibility layer, define a clean-cut canonical web contract strategy instead, and align the frontend guide/tasks with a lockstep frontend+backend migration.
+- Added a concrete slice-by-slice implementation guide to `design-doc/01-phase-6-implementation-plan.md` so the ticket can be executed with narrow commits and browser validation as work lands.
+- Added `design-doc/03-current-cmd-web-chat-behavior-inventory.md` to capture the current public/runtime behavior that the cutover must consciously preserve, replace, or drop.
+- Added `design-doc/04-preserve-change-drop-matrix.md` to classify product behavior versus legacy runtime/wire details.
+- Rewrote `tasks.md` into execution slices and started `reference/01-investigation-diary.md` for detailed step-by-step implementation tracking.

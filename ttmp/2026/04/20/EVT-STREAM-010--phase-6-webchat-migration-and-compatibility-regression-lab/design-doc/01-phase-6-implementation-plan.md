@@ -38,7 +38,7 @@ RelatedFiles:
       Note: Durable hydration store that should become the cmd/web-chat persistence substrate.
 ExternalSources: []
 Summary: "Replace the old Phase 6 idea with a concrete cmd/web-chat port onto evtstream. The deliverable is a detailed migration playbook for severing pkg/webchat from the runtime path while preserving important user-visible behavior and using transcripts/regression evidence to guide the cutover."
-LastUpdated: 2026-04-20T08:02:00-04:00
+LastUpdated: 2026-04-20T11:40:00-04:00
 WhatFor: "Detailed analysis, design, and implementation guide for porting cmd/web-chat to evtstream in a way a new intern can understand and execute."
 WhenToUse: "When planning or implementing the cmd/web-chat cutover off pkg/webchat and onto evtstream, or when onboarding a new contributor to the migration effort."
 ---
@@ -815,6 +815,127 @@ Start with these concrete steps:
 - implement one migrated happy-path scenario,
 - capture transcripts,
 - build Phase 6 Systemlab comparison page around those artifacts.
+
+### Concrete implementation guide and slice order
+
+The safest way to execute Phase 6 is as a sequence of narrow vertical slices. Each slice should end with code that runs, focused validation, and a small commit. Do not wait until the whole backend is rewritten before updating the frontend. Do not attempt the standalone-module extraction during this phase.
+
+#### Slice A — Analysis freeze and contract inventory
+
+Deliverables:
+
+- current behavior inventory,
+- preserve/change/drop matrix,
+- canonical route + websocket contract sketch,
+- detailed task ordering.
+
+Validation:
+
+- docs reviewed,
+- ticket tasks updated,
+- diary started.
+
+#### Slice B — App-grade evtstream chat package
+
+Goal: evolve the current example chat package into an app-grade package intended to be consumed by `cmd/web-chat`.
+
+Likely code areas:
+
+- `pinocchio/pkg/evtstream/apps/chat/...`
+- `pinocchio/pkg/evtstream/examples/chat/...` (if staged through a move or wrapper)
+- tests for the app-grade package
+
+Validation:
+
+- `go test ./pkg/evtstream/...`
+
+Commit point:
+
+- commit once the new package shape exists, tests pass, and Systemlab Phase 4 can consume it or is ready to be switched.
+
+#### Slice C — Canonical backend handlers inside cmd/web-chat
+
+Goal: create app-owned handlers/services that target the new evtstream-backed package rather than `pkg/webchat`.
+
+Likely code areas:
+
+- `pinocchio/cmd/web-chat/app/...` or equivalent app-owned handler layer
+- `cmd/web-chat/main.go`
+- app-owned profile/request resolution glue
+
+Validation:
+
+- focused Go tests for handler/service seams,
+- one server startup path that mounts the new contract.
+
+Commit point:
+
+- commit once submit, snapshot, and websocket seams exist in code, even if the frontend is not yet wired.
+
+#### Slice D — Frontend client-layer cutover
+
+Goal: update the frontend to use the new canonical contract.
+
+Likely code areas:
+
+- `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+- `pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
+- `pinocchio/cmd/web-chat/web/src/store/timelineSlice.ts`
+- `pinocchio/cmd/web-chat/web/src/store/profileApi.ts`
+
+Validation:
+
+- frontend typecheck/lint,
+- browser load without console/runtime failures,
+- one real prompt flow hitting the new backend path.
+
+Browser test target:
+
+- when running real inference flows during this phase, prefer the `gpt-5-nano-low` inference profile unless a test-specific fake/stub path is being used.
+
+Commit point:
+
+- commit once one browser-validated prompt → stream → finish path works on the new contract.
+
+#### Slice E — Hydration/reconnect and timeline correctness
+
+Goal: replace the old `/api/timeline` and websocket sequencing assumptions with evtstream-native snapshot-before-live semantics.
+
+Validation:
+
+- reload/reconnect scenario passes,
+- transcript snapshot matches expected timeline state,
+- focused browser test for reconnect.
+
+Commit point:
+
+- commit once one full reload/reconnect scenario works against the new stack.
+
+#### Slice F — Profile integration, cleanup, and pkg/webchat severance
+
+Goal: finish profile/runtime integration, remove the live dependency on `pkg/webchat`, and document the cutover.
+
+Validation:
+
+- end-to-end browser flow with `gpt-5-nano-low`,
+- focused tests in `cmd/web-chat`,
+- transcript artifacts captured.
+
+Commit point:
+
+- commit when the live runtime path no longer depends on `pkg/webchat`.
+
+### Working loop for this ticket
+
+Use this loop repeatedly:
+
+1. implement one narrow slice,
+2. run focused tests,
+3. validate manually in the browser when the slice affects UI/runtime behavior,
+4. commit code,
+5. update tasks,
+6. update the diary with exact commands, failures, and review instructions,
+7. commit docs.
 
 ### First validation commands
 
