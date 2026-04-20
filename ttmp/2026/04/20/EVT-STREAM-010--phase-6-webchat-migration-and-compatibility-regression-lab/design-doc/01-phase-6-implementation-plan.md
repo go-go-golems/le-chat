@@ -38,7 +38,7 @@ RelatedFiles:
       Note: Durable hydration store that should become the cmd/web-chat persistence substrate.
 ExternalSources: []
 Summary: "Replace the old Phase 6 idea with a concrete cmd/web-chat port onto evtstream. The deliverable is a detailed migration playbook for severing pkg/webchat from the runtime path while preserving important user-visible behavior and using transcripts/regression evidence to guide the cutover."
-LastUpdated: 2026-04-20T07:05:00-04:00
+LastUpdated: 2026-04-20T07:34:00-04:00
 WhatFor: "Detailed analysis, design, and implementation guide for porting cmd/web-chat to evtstream in a way a new intern can understand and execute."
 WhenToUse: "When planning or implementing the cmd/web-chat cutover off pkg/webchat and onto evtstream, or when onboarding a new contributor to the migration effort."
 ---
@@ -480,7 +480,93 @@ This classification should be documented explicitly in the migration playbook ar
 
 ---
 
-## 8. Proposed Migration Phases Inside Phase 6
+## 8. Frontend Migration Strategy
+
+The backend cutover will fail if the frontend is treated as a passive afterthought. `cmd/web-chat` already has a real product surface, and that product surface carries implicit assumptions about identity, bootstrap order, websocket timing, hydration, profile selection, and timeline rendering.
+
+So the frontend strategy for Phase 6 should be explicit:
+
+> **Preserve the visible UI/UX and the user-facing functionality, but allow the HTTP APIs, websocket frame schemas, hydration payloads, and frontend state integration code to change as needed.**
+
+That is the right tradeoff for this phase because it protects the product while still allowing `cmd/web-chat` to become an `evtstream`-native application.
+
+### 8.1 What should remain stable
+
+The frontend migration should preserve, as closely as possible:
+
+- the current overall chat layout,
+- the composer placement and send flow,
+- the streamed-response reading experience,
+- profile selection as a visible feature,
+- conversation/session reset behavior,
+- coherent reconnect/hydration behavior from the user perspective,
+- the current general visual design and product feel.
+
+### 8.2 What may change freely
+
+The frontend migration may change:
+
+- route names,
+- request/response JSON shapes,
+- websocket frame contracts,
+- hydration snapshot schema,
+- query-parameter naming,
+- Redux/client state wiring,
+- buffering/replay implementation details.
+
+Those changes are acceptable as long as they stay at the application edge and do not leak webchat-specific compatibility behavior into `pkg/evtstream` core.
+
+### 8.3 Recommended frontend implementation approach
+
+The safest frontend approach is:
+
+1. keep the visible component tree largely stable,
+2. replace the transport/client layer underneath it,
+3. refactor websocket + hydration logic around `evtstream` transport semantics,
+4. validate feature parity continuously with transcript and browser evidence.
+
+In practice, this means the migration should focus first on files like:
+
+- `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+- `pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
+- `pinocchio/cmd/web-chat/web/src/store/timelineSlice.ts`
+- `pinocchio/cmd/web-chat/web/src/store/profileApi.ts`
+
+while trying to keep the visual component files as stable as possible:
+
+- `pinocchio/cmd/web-chat/web/src/webchat/components/Composer.tsx`
+- `pinocchio/cmd/web-chat/web/src/webchat/components/Timeline.tsx`
+- `pinocchio/cmd/web-chat/web/src/webchat/components/Header.tsx`
+- `pinocchio/cmd/web-chat/web/src/webchat/components/Statusbar.tsx`
+
+### 8.4 Frontend work checklist
+
+- [ ] Inventory the current user-visible frontend behavior that must survive the cutover.
+- [ ] Document existing frontend assumptions about `/chat`, `/ws`, `/api/timeline`, `conv_id`, hydration, and reconnect.
+- [ ] Define the new app-edge frontend contract for submit, snapshot load, websocket subscribe/live updates, and profile APIs.
+- [ ] Refactor the frontend client/data layer before rewriting visual components.
+- [ ] Port websocket live updates to the new `evtstream`-backed transport path.
+- [ ] Port hydration/reconnect to snapshot-before-live semantics backed by the new runtime.
+- [ ] Keep the existing UI/UX/functionality stable while swapping the plumbing underneath.
+- [ ] Capture before/after screenshots, transcripts, and parity notes for at least one real `cmd/web-chat` flow.
+
+### 8.5 Detailed companion guide
+
+This section is intentionally condensed. The detailed frontend-specific execution guide for an intern lives in:
+
+- `design-doc/02-web-frontend-migration-and-design-guide.md`
+
+Use that document for:
+
+- current frontend architecture walkthrough,
+- file-by-file reading order,
+- proposed frontend-facing `evtstream` API direction,
+- deeper refactor strategy,
+- parity checklist and frontend-specific risks.
+
+---
+
+## 9. Proposed Migration Phases Inside Phase 6
 
 The port should not be attempted as one massive cutover. The right approach is a sequence of small, reviewable slices.
 
@@ -561,7 +647,7 @@ This is the slice where:
 
 ---
 
-## 9. Systemlab’s New Role in Phase 6
+## 10. Systemlab’s New Role in Phase 6
 
 Systemlab should not be merely a “legacy comparison museum.” It should become the **migration inspection console**.
 
@@ -605,7 +691,7 @@ This makes the migration:
 
 ---
 
-## 10. Using Transcripts to Build the Migration Playbook
+## 11. Using Transcripts to Build the Migration Playbook
 
 The user explicitly wants to use “the transcript of our work” to build a solid migration playbook. That is the right instinct.
 
@@ -654,7 +740,7 @@ This should become the heart of the migration playbook.
 
 ---
 
-## 11. Implementation Risks
+## 12. Implementation Risks
 
 ### Risk 1: accidentally rebuilding pkg/webchat inside evtstream
 
@@ -685,7 +771,7 @@ That would be a failure.
 
 ---
 
-## 12. What a New Intern Should Actually Do First
+## 13. What a New Intern Should Actually Do First
 
 This section is deliberately practical.
 
@@ -736,7 +822,7 @@ And later for the real app port, add focused `cmd/web-chat` tests plus transcrip
 
 ---
 
-## 13. Definition of Done for the New Phase 6
+## 14. Definition of Done for the New Phase 6
 
 Phase 6 should be considered complete when a reviewer can say all of the following are true:
 
@@ -752,7 +838,7 @@ That is a much more concrete and useful finish line than the earlier Phase 6 wor
 
 ---
 
-## 14. Final Recommendation
+## 15. Final Recommendation
 
 The final recommendation is simple:
 

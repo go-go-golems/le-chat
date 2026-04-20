@@ -8,3 +8,4 @@
 - Updated the ticket index and task list to match the new cutover-oriented scope.
 - Prepared the main Phase 6 design guide for reMarkable upload.
 - Added `design-doc/02-web-frontend-migration-and-design-guide.md` as a separate detailed frontend migration/design document covering the current web architecture, UX continuity requirements, integration rewrite strategy, and intern-facing execution guidance.
+- Updated `design-doc/01-phase-6-implementation-plan.md` with a dedicated condensed frontend migration strategy section, explicit frontend work checklist, and a pointer to the detailed companion guide.
