@@ -11,10 +11,10 @@
 - [ ] Relate the new inventory/matrix docs back to the specific code files they describe.
 
 ### Slice B — App-grade evtstream chat package
-- [ ] Evolve the current chat example into an app-grade `evtstream` chat package suitable for `cmd/web-chat`.
-- [ ] Decide whether `examples/chat` is replaced by `apps/chat`, wrapped by it, or kept only as a thin transitional shim during the slice.
-- [ ] Add focused tests for the app-grade package surface.
-- [ ] Switch Systemlab Phase 4 to consume the app-grade package if that is the cleanest proof of the new package shape.
+- [x] Evolve the current chat example into an app-grade `evtstream` chat package suitable for `cmd/web-chat`.
+- [x] Decide whether `examples/chat` is replaced by `apps/chat`, wrapped by it, or kept only as a thin transitional shim during the slice.
+- [x] Add focused tests for the app-grade package surface.
+- [x] Switch Systemlab Phase 4 to consume the app-grade package if that is the cleanest proof of the new package shape.
 
 ### Slice C — Canonical backend handlers inside cmd/web-chat
 - [ ] Introduce app-owned evtstream-backed chat services/handlers inside `cmd/web-chat`.

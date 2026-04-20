@@ -14,3 +14,4 @@
 - Added `design-doc/03-current-cmd-web-chat-behavior-inventory.md` to capture the current public/runtime behavior that the cutover must consciously preserve, replace, or drop.
 - Added `design-doc/04-preserve-change-drop-matrix.md` to classify product behavior versus legacy runtime/wire details.
 - Rewrote `tasks.md` into execution slices and started `reference/01-investigation-diary.md` for detailed step-by-step implementation tracking.
+- Implemented the first code slice by introducing `pkg/evtstream/apps/chat`, adding an app-facing chat service surface, wrapping the old `examples/chat` package as a thin shim, and switching Systemlab Phase 4 to consume the new app-grade package surface.
