@@ -23,7 +23,7 @@ RelatedFiles:
       Note: Concrete execution checklist for the ticket.
 ExternalSources: []
 Summary: "Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints."
-LastUpdated: 2026-04-20T18:12:00-04:00
+LastUpdated: 2026-04-20T18:42:00-04:00
 WhatFor: "Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work."
 WhenToUse: "When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups."
 ---
@@ -1091,3 +1091,213 @@ Then send a prompt and inspect:
   - `pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
 - Artifact captured:
   - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/08-runtime-wired-user-message-snapshot.json`
+
+## Step 10: Re-run the canonical app against the normal pinocchio config/profile stack
+
+After the first runtime-wired probe failed with `no API key for openai`, the user pointed out that I should stop testing against a tiny ad hoc registry and instead use the normal pinocchio config/profile stack. That was the right correction. The previous failure proved that the runtime path was no longer echoing, but it was still an artificial environment problem of my own making.
+
+So I switched from the temporary one-profile YAML to the actual operator setup: `~/.pinocchio/config.yaml` and `~/.config/pinocchio/profiles.yaml`. That turned the next validation run into a real product test instead of a synthetic plumbing check. The canonical path succeeded, returned a finished assistant response, and confirmed that the migrated UI now renders both user and assistant messages while using real provider output.
+
+### Prompt Context
+
+**User prompt (verbatim):** "You should be able to load the pinocchio config and profiles which should have the openai api key, like the normal pinocchio."
+
+**Assistant interpretation:** Stop using the temporary stripped-down registry and rerun canonical web-chat through the same config/profile source the normal pinocchio operator flow uses.
+
+**Inferred user intent:** Prove real end-to-end canonical inference under the actual supported runtime configuration, not only under synthetic test fixtures.
+
+### What I did
+- Inspected the normal config/profile locations without dumping secrets:
+  - `/home/manuel/.pinocchio/config.yaml`
+  - `/home/manuel/.config/pinocchio/profiles.yaml`
+- Confirmed that:
+  - `config.yaml` points at `profiles.yaml`,
+  - `profiles.yaml` contains `gpt-5-nano-low`,
+  - the relevant profiles already have API keys configured.
+- Started `cmd/web-chat` without the earlier hand-written mini-registry and used the canonical app path directly:
+
+```bash
+cd /home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio
+nohup go run ./cmd/web-chat web-chat --addr 127.0.0.1:18112 --profile gpt-5-nano-low >/tmp/web-chat-18112.log 2>&1 &
+```
+
+- Ran a canonical create + submit + snapshot poll flow against that live server.
+- Browser-validated the direct UI at `http://127.0.0.1:18112/` with Playwright by selecting `gpt-5-nano-low`, sending `In one short sentence, explain ordinals.`, and confirming that the page rendered:
+  - the user message row,
+  - the assistant message row,
+  - a finished non-echo assistant answer.
+- Captured the successful real-runtime snapshot artifact:
+  - `reference/09-real-provider-backed-session-snapshot.json`
+
+### Why
+- The earlier missing-key failure was informative, but it was still weaker than a real run through the standard operator config.
+- The migration ticket specifically needed real browser inference validation with `gpt-5-nano-low`.
+- Once the normal config/profile stack works, we can stop treating real inference as blocked and move on to the remaining migration tooling work.
+
+### What worked
+- The canonical app path successfully used the normal pinocchio config/profile stack.
+- The canonical snapshot reached `status: finished`.
+- The snapshot contained both:
+  - a user `ChatMessage` entity,
+  - an assistant `ChatMessage` entity.
+- The assistant output was real provider output, not `Answer: <prompt>`.
+- The browser UI rendered the migrated conversation correctly.
+
+### What didn't work
+- N/A for this step. The main issue turned out to be my earlier test setup, not the migrated app path itself.
+
+### What I learned
+- The canonical runtime wiring was already correct; the previous failure was due to the temporary registry I created for probing, not due to the app logic.
+- Once the real config/profile stack is used, the Phase 6 “real inference” slice is no longer hypothetical. It is done.
+- The migration now has stronger evidence than config inspection or explain output alone: it has an actual finished canonical response plus browser rendering proof.
+
+### What was tricky to build
+- The subtlety was not code. It was choosing the right validation environment. A stripped-down temporary registry is fine when proving route shape, but it is actively misleading once the task becomes “prove real provider-backed inference.”
+- Another subtlety is that the frontend defaults to the `default` profile in the UI, so the browser validation needed an explicit profile selection change to `gpt-5-nano-low` before sending the prompt.
+
+### What warrants a second pair of eyes
+- Review the canonical snapshot artifact to confirm the user/assistant entity model is exactly the shape we want to freeze for downstream consumers.
+- Review whether we want a small operator-facing note in `cmd/web-chat/README.md` explaining that real runtime validation should use the normal profile stack instead of ad hoc mini-registry files.
+
+### What should be done in the future
+- Feed this successful real-runtime evidence into the remaining migration closeout docs.
+- Keep using the normal pinocchio config/profile stack for future manual canonical validation unless a test specifically needs an isolated registry fixture.
+
+### Code review instructions
+- Reproduce the successful canonical runtime validation with:
+
+```bash
+cd pinocchio && go run ./cmd/web-chat web-chat --addr 127.0.0.1:18112 --profile gpt-5-nano-low
+```
+
+- Then either run the canonical HTTP flow or open `http://127.0.0.1:18112/` and send a prompt using `gpt-5-nano-low`.
+- Inspect:
+  - `reference/09-real-provider-backed-session-snapshot.json`
+
+### Technical details
+- Normal config/profile sources used:
+  - `/home/manuel/.pinocchio/config.yaml`
+  - `/home/manuel/.config/pinocchio/profiles.yaml`
+- Successful canonical runtime artifact:
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/09-real-provider-backed-session-snapshot.json`
+
+## Step 11: Build the first Phase 6 Systemlab migration/regression console
+
+With the real inference/browser proof in hand, the next unfinished Phase 6 task was the Systemlab page. I kept the implementation narrow: instead of building a giant compatibility dashboard, I built a focused migration console that talks to a live `cmd/web-chat` instance only through the public canonical HTTP surface and checks the specific invariants the migration now cares about.
+
+That decision keeps Systemlab honest. The page does not reach into `pkg/webchat` internals or rely on special in-process shortcuts. It probes `/api/chat/profiles`, creates a session, submits a prompt, polls the canonical snapshot route, checks that legacy `/chat` and `/api/timeline` are gone, and reports whether the final snapshot contains both user and assistant entities and whether the assistant output is real text instead of the old echo pattern.
+
+### Prompt Context
+
+**User prompt (verbatim):** "continue"
+
+**Assistant interpretation:** Keep moving to the next planned Phase 6 slice after real canonical inference validation.
+
+**Inferred user intent:** Finish the remaining migration tooling and documentation steps task-by-task with concrete evidence and focused commits.
+
+### What I did
+- Added the Phase 6 lab backend:
+  - `pinocchio/cmd/evtstream-systemlab/phase6_lab.go`
+- Extended the Systemlab server/API surface:
+  - `pinocchio/cmd/evtstream-systemlab/server.go`
+  - `pinocchio/cmd/evtstream-systemlab/lab_environment.go`
+- Added focused lab coverage:
+  - `pinocchio/cmd/evtstream-systemlab/lab_environment_test.go`
+- Added the Phase 6 page/chapter/frontend wiring:
+  - `pinocchio/cmd/evtstream-systemlab/chapters/phase-6-webchat-migration.md`
+  - `pinocchio/cmd/evtstream-systemlab/static/partials/phase6.html`
+  - `pinocchio/cmd/evtstream-systemlab/static/js/pages/phase6.js`
+  - `pinocchio/cmd/evtstream-systemlab/static/js/api.js`
+  - `pinocchio/cmd/evtstream-systemlab/static/js/main.js`
+  - `pinocchio/cmd/evtstream-systemlab/static/index.html`
+- Validated the code slice with:
+
+```bash
+cd pinocchio && go test ./cmd/evtstream-systemlab/... -count=1
+```
+
+- Started the Systemlab server and validated the new Phase 6 lab against the live canonical web-chat server running on `http://127.0.0.1:18112`.
+- Captured the machine-readable Phase 6 probe result:
+  - `reference/10-systemlab-phase-6-run.json`
+- Browser-validated `http://127.0.0.1:18113/#phase6` and confirmed that the new Systemlab page shows:
+  - successful route checks for canonical endpoints,
+  - `404` checks for legacy `/chat` and `/api/timeline`,
+  - a final snapshot containing user and assistant messages,
+  - a finished non-echo assistant response.
+
+### Why
+- The ticket explicitly still required a Phase 6 Systemlab migration/regression inspection console.
+- Real browser validation alone is good evidence, but Systemlab turns that evidence into a reusable operator/intern-facing tool.
+- Keeping the console boundary at public HTTP routes preserves the architectural rule that Systemlab should exercise public seams, not private runtime internals.
+
+### What worked
+- The new lab endpoint successfully probed a live canonical `cmd/web-chat` instance.
+- The focused test for the Phase 6 lab passed.
+- The real live probe returned all expected checks as `true`:
+  - canonical routes up,
+  - legacy routes removed,
+  - user+assistant snapshot present,
+  - assistant output not echo text.
+- The browser page loaded and displayed the Phase 6 results correctly.
+
+### What didn't work
+- The first browser inspection of the Phase 6 page showed the route/snapshot data but an empty trace panel. The root cause was that `phase6_lab.go` was building the trace locally but not assigning it into the response.
+- I fixed that by setting `resp.Trace = append([]traceEntry(nil), trace...)`, reran `gofmt`, reran `go test`, killed the stale server process on port `18113`, restarted Systemlab, and verified the trace length was now non-zero.
+- The only console noise during browser validation was the familiar missing favicon request:
+
+```text
+[ERROR] Failed to load resource: the server responded with a status of 404 (Not Found) @ http://127.0.0.1:18113/favicon.ico:0
+```
+
+### What I learned
+- A Phase 6 migration page does not need to recreate every low-level websocket detail to be useful. A focused canonical-route probe already provides high-value regression evidence.
+- The best Systemlab Phase 6 check is not merely “assistant answered.” It is “assistant answered, user message persisted, and legacy routes are gone.”
+- When validating `go run`-started dev servers, killing the `go run` parent process is not always enough; checking the bound port and killing the actual listener is more reliable.
+
+### What was tricky to build
+- The tricky design choice was scope. It would have been easy to overbuild a large migration console. I intentionally kept the first slice narrow so it validates the migration boundary we care about today.
+- The trickiest debugging issue was the stale dev server on port `18113`. The code and tests were correct, but the browser kept showing old behavior until I killed the actual listener and restarted the server cleanly.
+
+### What warrants a second pair of eyes
+- Review whether the chosen Phase 6 checks are the right stable long-term invariants for the migration console.
+- Review whether the next iteration of the console should add websocket-frame inspection or whether the current HTTP/snapshot-focused approach is sufficient for the migration playbook.
+
+### What should be done in the future
+- Add any final preserve/change/drop annotations directly into the Phase 6 Systemlab UI if we want the page to double as a reviewer walkthrough.
+- Finish the final cutover recommendation and remaining legacy-removal documentation in the ticket.
+
+### Code review instructions
+- Start with:
+  - `pinocchio/cmd/evtstream-systemlab/phase6_lab.go`
+  - `pinocchio/cmd/evtstream-systemlab/server.go`
+  - `pinocchio/cmd/evtstream-systemlab/static/partials/phase6.html`
+  - `pinocchio/cmd/evtstream-systemlab/static/js/pages/phase6.js`
+- Validate with:
+
+```bash
+cd pinocchio && go test ./cmd/evtstream-systemlab/... -count=1
+```
+
+- Optional live validation:
+
+```bash
+cd pinocchio && go run ./cmd/evtstream-systemlab --addr 127.0.0.1:18113
+```
+
+Then open `http://127.0.0.1:18113/#phase6`, point it at a running canonical `cmd/web-chat` instance, and run the probe.
+
+### Technical details
+- New Systemlab Phase 6 files:
+  - `pinocchio/cmd/evtstream-systemlab/phase6_lab.go`
+  - `pinocchio/cmd/evtstream-systemlab/chapters/phase-6-webchat-migration.md`
+  - `pinocchio/cmd/evtstream-systemlab/static/partials/phase6.html`
+  - `pinocchio/cmd/evtstream-systemlab/static/js/pages/phase6.js`
+- Supporting Systemlab wiring:
+  - `pinocchio/cmd/evtstream-systemlab/server.go`
+  - `pinocchio/cmd/evtstream-systemlab/lab_environment.go`
+  - `pinocchio/cmd/evtstream-systemlab/lab_environment_test.go`
+  - `pinocchio/cmd/evtstream-systemlab/static/js/api.js`
+  - `pinocchio/cmd/evtstream-systemlab/static/js/main.js`
+  - `pinocchio/cmd/evtstream-systemlab/static/index.html`
+- Artifact captured:
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/10-systemlab-phase-6-run.json`

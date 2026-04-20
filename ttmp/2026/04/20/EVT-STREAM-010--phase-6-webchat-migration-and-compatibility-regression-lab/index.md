@@ -20,7 +20,7 @@ RelatedFiles:
       Note: Parent cross-phase implementation guide.
 ExternalSources: []
 Summary: "Phase 6 ports cmd/web-chat onto evtstream, severs pkg/webchat from the live runtime path, and uses transcript-backed regression evidence to produce a disciplined migration playbook."
-LastUpdated: 2026-04-20T11:40:00-04:00
+LastUpdated: 2026-04-20T18:42:00-04:00
 WhatFor: "Track the phase that ports cmd/web-chat onto evtstream and turns the resulting regression evidence into a migration playbook."
 WhenToUse: "When implementing or reviewing the cmd/web-chat cutover off pkg/webchat and onto evtstream."
 ---
@@ -46,6 +46,8 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 - **`reference/06-canonical-flow-transcript.json`** — deterministic harness capture of the canonical session-based `/api/chat/...` flow.
 - **`reference/07-legacy-vs-canonical-flow-comparison.md`** — preserve/change/drop comparison that tags the observed flow differences as intentional, preserved, dropped, or still needing follow-up.
 - **`reference/08-runtime-wired-user-message-snapshot.json`** — canonical snapshot captured after wiring runtime-resolved inference and user-message projection; on this machine the assistant stops with `no API key for openai`, but the artifact shows both user and assistant entities flowing through the new stack.
+- **`reference/09-real-provider-backed-session-snapshot.json`** — successful canonical snapshot captured from a real provider-backed `gpt-5-nano-low` run using the normal pinocchio config/profile stack; it shows both user and assistant entities and a finished non-echo assistant response.
+- **`reference/10-systemlab-phase-6-run.json`** — machine-readable result from the new Systemlab Phase 6 migration/regression console probing a live canonical `cmd/web-chat` server and verifying canonical routes, legacy-route removal, user+assistant snapshot contents, and non-echo assistant output.
 
 ## Status
 

@@ -40,7 +40,7 @@
 - [x] Remove `pkg/webchat` from the live runtime path for the migrated scenario.
 - [x] Capture historical expectation transcripts for the key `cmd/web-chat` flows being replaced.
 - [x] Capture new `evtstream`-backed transcripts for the same flows.
-- [ ] Build Phase 6 Systemlab page as a migration/regression inspection console.
+- [x] Build Phase 6 Systemlab page as a migration/regression inspection console.
 - [x] Tag each difference as preserve / change / drop, intentional / bug / follow-up.
 - [ ] Document the final cutover recommendation and the removal plan for remaining `pkg/webchat` runtime dependencies.
 
@@ -48,7 +48,7 @@
 - [x] Replace the fake echo-only canonical backend path with runtime-resolved inference wiring.
 - [x] Reuse app-edge profile/runtime resolution for the canonical submit path.
 - [x] Translate runtime engine events into canonical evtstream chat events.
-- [ ] Validate a successful real provider-backed canonical run end to end (currently blocked on missing API key for openai on this machine).
+- [x] Validate a successful real provider-backed canonical run end to end using the normal pinocchio config/profile stack.
 
 ### Slice H — User-message projection on the canonical path
 - [x] Emit a canonical user-message event when a prompt is accepted.
@@ -61,10 +61,15 @@
 - [x] Map canonical `role` and `content` fields from live websocket UI events.
 - [x] Browser-validate that the user message is visible in the migrated UI.
 
+### Slice J — Real browser inference validation on the canonical app path
+- [x] Run the migrated canonical browser flow against a real provider-backed profile (`gpt-5-nano-low`) using the normal pinocchio config/profile stack.
+- [x] Verify that the browser renders both the user message and the assistant response.
+- [x] Verify that the assistant output is real provider output, not the old echo text.
+
 ## Exit Criteria
 
 - [x] `cmd/web-chat` runs on top of `evtstream` for at least one end-to-end real scenario.
 - [ ] The new path preserves the required user-visible behaviors or documents intentional divergences explicitly.
-- [ ] Systemlab Phase 6 demonstrates the migration with transcript-backed evidence.
-- [ ] Automated tests and regression fixtures cover the main migration invariants.
+- [x] Systemlab Phase 6 demonstrates the migration with transcript-backed evidence.
+- [x] Automated tests and regression fixtures cover the main migration invariants.
 - [ ] The resulting artifacts form a reusable migration playbook for later application ports.
