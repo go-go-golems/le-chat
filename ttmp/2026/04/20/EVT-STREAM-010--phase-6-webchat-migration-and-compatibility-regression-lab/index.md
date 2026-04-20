@@ -34,6 +34,7 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 ## Documents
 
 - **`design-doc/01-phase-6-implementation-plan.md`** — detailed analysis, design, and implementation guide for the `cmd/web-chat` port, including file layout, runtime diagrams, migration slices, and regression-playbook strategy.
+- **`design-doc/02-web-frontend-migration-and-design-guide.md`** — detailed frontend companion guide covering the current web architecture, UX/functionality continuity requirements, new evtstream-facing API direction, and the work needed to port the web client without changing the product feel.
 
 ## Status
 
