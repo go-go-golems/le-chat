@@ -1,0 +1,48 @@
+---
+Title: Phase 6 cmd/web-chat Port and Migration Playbook
+Ticket: EVT-STREAM-010
+Status: active
+Topics:
+    - architecture
+    - framework
+    - event-streaming
+    - llm
+    - agents
+    - backend
+    - implementation
+DocType: index
+Intent: long-term
+Owners: []
+RelatedFiles:
+    - Path: le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/01-phase-6-implementation-plan.md
+      Note: Primary phase implementation plan and Systemlab reference.
+    - Path: le-chat/ttmp/2026/04/19/EVT-STREAM-003--event-streaming-llm-framework-implementation-plan-and-intern-onboarding-guide/design-doc/01-implementation-plan-and-intern-onboarding-guide.md
+      Note: Parent cross-phase implementation guide.
+ExternalSources: []
+Summary: "Phase 6 ports cmd/web-chat onto evtstream, severs pkg/webchat from the live runtime path, and uses transcript-backed regression evidence to produce a disciplined migration playbook."
+LastUpdated: 2026-04-20T07:05:00-04:00
+WhatFor: "Track the phase that ports cmd/web-chat onto evtstream and turns the resulting regression evidence into a migration playbook."
+WhenToUse: "When implementing or reviewing the cmd/web-chat cutover off pkg/webchat and onto evtstream."
+---
+
+# Phase 6 cmd/web-chat Port and Migration Playbook
+
+## Overview
+
+Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` from the live runtime path, and use transcript-backed regression evidence to control the cutover. This phase is no longer a vague comparison exercise; it is the concrete severance and migration-playbook phase.
+
+## Documents
+
+- **`design-doc/01-phase-6-implementation-plan.md`** — detailed analysis, design, and implementation guide for the `cmd/web-chat` port, including file layout, runtime diagrams, migration slices, and regression-playbook strategy.
+
+## Status
+
+Current status: **active**
+
+## Tasks
+
+See [tasks.md](./tasks.md).
+
+## Changelog
+
+See [changelog.md](./changelog.md).
