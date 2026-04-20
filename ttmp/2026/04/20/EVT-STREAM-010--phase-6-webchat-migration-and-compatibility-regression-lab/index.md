@@ -37,6 +37,7 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 - **`design-doc/02-web-frontend-migration-and-design-guide.md`** — detailed frontend companion guide covering the current web architecture, UX/functionality continuity requirements, new evtstream-facing API direction, and the work needed to port the web client without changing the product feel.
 - **`design-doc/03-current-cmd-web-chat-behavior-inventory.md`** — current-state inventory of the app’s public/runtime behavior, route surface, frontend flow, and legacy assumptions that matter for the cutover.
 - **`design-doc/04-preserve-change-drop-matrix.md`** — explicit decision matrix naming which product behaviors must survive and which legacy runtime/wire behaviors should be replaced or dropped.
+- **`design-doc/05-canonical-web-contract-and-package-layout.md`** — concrete target package seams and canonical HTTP/websocket contract for the next `cmd/web-chat` implementation slices.
 - **`reference/01-investigation-diary.md`** — detailed implementation diary tracking the execution of the port slice by slice, including commands, failures, tests, and review notes.
 
 ## Status

@@ -5,8 +5,8 @@
 ### Slice A — Analysis freeze and contract inventory
 - [x] Inventory the current `cmd/web-chat` public/runtime behavior that actually matters for migration.
 - [x] Write a preserve / change / drop matrix for routes, websocket behavior, hydration behavior, and debug surfaces.
-- [ ] Define the target `evtstream`-backed `cmd/web-chat` package layout and app/runtime boundaries in enough detail to implement directly.
-- [ ] Define the new canonical web contract for submit, snapshot, websocket subscribe/live flow, and profile APIs.
+- [x] Define the target `evtstream`-backed `cmd/web-chat` package layout and app/runtime boundaries in enough detail to implement directly.
+- [x] Define the new canonical web contract for submit, snapshot, websocket subscribe/live flow, and profile APIs.
 - [x] Start a detailed investigation diary for the ticket.
 - [ ] Relate the new inventory/matrix docs back to the specific code files they describe.
 

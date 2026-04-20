@@ -23,7 +23,7 @@ RelatedFiles:
       Note: Concrete execution checklist for the ticket.
 ExternalSources: []
 Summary: "Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints."
-LastUpdated: 2026-04-20T12:20:00-04:00
+LastUpdated: 2026-04-20T12:35:00-04:00
 WhatFor: "Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work."
 WhenToUse: "When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups."
 ---
@@ -259,3 +259,82 @@ cd pinocchio && make evtstream-check
   - `pinocchio/pkg/evtstream/examples/chat/chat.go`
 - First consumer switched at:
   - `pinocchio/cmd/evtstream-systemlab/phase4_lab.go`
+
+## Step 3: Freeze the target package layout and canonical web contract
+
+After the first code slice, the next most valuable thing was to remove ambiguity before touching `cmd/web-chat` itself. The port now has an app-grade chat package, but we still needed a more precise target for the next handler/frontend slices: what package seams should exist inside `cmd/web-chat`, and what exact HTTP/websocket contract should the frontend migrate to?
+
+This step stays in docs, but it is not abstract. It is the document that should let the next code slice start immediately instead of spending another loop debating route names, websocket frames, or where app-owned handler code belongs.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Keep executing the ticket in order, closing the remaining analysis tasks that block the next concrete code slice.
+
+**Inferred user intent:** Reduce ambiguity before the `cmd/web-chat` handler/frontend cutover begins so implementation can proceed directly.
+
+**Commit (code):** this docs commit — "docs(evt-stream): freeze phase 6 canonical contract"
+
+### What I did
+- Added `design-doc/05-canonical-web-contract-and-package-layout.md`.
+- Froze a concrete target layout for `cmd/web-chat` app-owned packages and handlers.
+- Froze a concrete canonical route/frame contract covering:
+  - session bootstrap/creation,
+  - prompt submit,
+  - session snapshot,
+  - websocket subscribe/live flow,
+  - profile endpoints.
+- Updated `tasks.md` to mark the remaining analysis freeze items complete.
+- Updated `index.md` and `changelog.md` so the ticket reflects the new concrete contract doc.
+
+### Why
+- The next implementation slice needs something more concrete than “replace the backend with evtstream somehow.”
+- Freezing the target package shape now reduces the chance that the next code slice invents ad hoc handlers or a temporary route structure that has to be ripped out immediately.
+- The frontend migration guide already implied a canonical contract; this step made that contract explicit enough to code against.
+
+### What worked
+- The existing docs already contained most of the ingredients needed for a concrete target contract.
+- The first code slice made it much easier to name the package seams honestly because there is now a real app-grade runtime package to consume.
+- The new doc let me mark the remaining analysis/architecture tasks as complete without hand-waving.
+
+### What didn't work
+- N/A for this step. This was a straightforward doc freeze slice.
+
+### What I learned
+- Once the app-grade package existed, the remaining ambiguity in Phase 6 was mostly at the app contract and handler-shape level, not in the substrate.
+- Freezing the canonical contract before touching `cmd/web-chat` should make the next slice cleaner and easier to review.
+
+### What was tricky to build
+- The tricky part was deciding how explicit to be about route names this early. I chose to freeze a concrete contract rather than leave multiple route families half-open, because the frontend and backend need one shared target for the next slice.
+- The other subtle point was keeping the document concrete without pretending every open question is fully resolved. That is why the doc freezes the core route/frame structure but still names a few explicit open questions.
+
+### What warrants a second pair of eyes
+- Review the proposed canonical routes in `design-doc/05-canonical-web-contract-and-package-layout.md`, especially whether session creation should be client-owned or backend-owned.
+- Review the proposed `cmd/web-chat/app/...` layout to make sure it matches how the team wants to structure app-owned handlers and services.
+
+### What should be done in the future
+- Implement the first `cmd/web-chat` app-owned evtstream handler/service slice against the frozen contract.
+- Update the frontend client layer to that contract as soon as the backend slice is real enough to exercise.
+
+### Code review instructions
+- Read `design-doc/05-canonical-web-contract-and-package-layout.md` first.
+- Cross-check it against:
+  - `design-doc/03-current-cmd-web-chat-behavior-inventory.md`
+  - `design-doc/04-preserve-change-drop-matrix.md`
+  - `design-doc/01-phase-6-implementation-plan.md`
+- Verify that `tasks.md` now reflects the intended next slice order.
+
+### Technical details
+- New contract doc:
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/05-canonical-web-contract-and-package-layout.md`
+- Relevant docs commit:
+
+```bash
+cd le-chat && git commit -m "docs(evt-stream): freeze phase 6 canonical contract"
+# commit: this docs commit in git history
+```
+
+- Tasks completed by this doc slice:
+  - target package layout
+  - canonical submit/snapshot/websocket/profile contract
