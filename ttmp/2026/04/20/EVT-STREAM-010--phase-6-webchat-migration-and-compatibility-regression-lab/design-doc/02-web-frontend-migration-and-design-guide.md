@@ -35,7 +35,7 @@ RelatedFiles:
       Note: New websocket transport that the frontend should target after the Phase 6 port.
 ExternalSources: []
 Summary: "Detailed intern-facing guide for the cmd/web-chat frontend migration during the evtstream cutover. Explains the existing frontend architecture, which UX/functionality must stay stable, what contracts may change freely, and how to redesign the frontend integration around evtstream-native APIs without changing the product feel."
-LastUpdated: 2026-04-20T07:18:00-04:00
+LastUpdated: 2026-04-20T08:02:00-04:00
 WhatFor: "Guide the frontend work required for Phase 6 so the web UI keeps the same design and functionality while the backend runtime moves to evtstream."
 WhenToUse: "When planning or implementing the web frontend side of the cmd/web-chat migration onto evtstream, or when onboarding a contributor onto the frontend half of the cutover."
 ---
@@ -53,6 +53,8 @@ The most important rule for the frontend migration is this one:
 That sentence captures the migration strategy precisely.
 
 We are **not** aiming for wire-level backwards compatibility. We are **not** trying to preserve old `/chat`, `/ws`, and `/api/timeline` payload shapes simply because they already exist. The frontend is allowed to change its API client code, websocket handling, and state-normalization logic as needed.
+
+The intended end state is a **clean cut**, not a compatibility bridge: frontend and backend should migrate together onto one new canonical `cmd/web-chat` web contract, and the runtime path should not carry temporary compatibility adapters unless a concrete operational need is identified.
 
 But we **are** aiming for product-level continuity:
 
@@ -114,7 +116,8 @@ The goal is **not**:
 
 - preserve all old API contracts,
 - preserve all old websocket frame shapes,
-- preserve all old internal Redux state conventions.
+- preserve all old internal Redux state conventions,
+- add a long-lived backend compatibility layer just to protect the old frontend.
 
 The goal **is**:
 
@@ -364,6 +367,8 @@ The frontend may change:
 - buffering strategy,
 - state slices and selectors,
 - error classification and reporting details.
+
+The backend should change with it. The target is one shared new contract, not a frontend rewrite layered on top of backend compatibility shims.
 
 ### Why that freedom matters
 
@@ -661,7 +666,7 @@ Audit and mark the places where the current frontend assumes:
 
 These assumptions should be pulled behind cleaner adapter helpers.
 
-### Step 3: Build a new frontend client layer
+### Step 3: Build the new canonical frontend client layer
 
 Create a clear app-facing client layer for:
 

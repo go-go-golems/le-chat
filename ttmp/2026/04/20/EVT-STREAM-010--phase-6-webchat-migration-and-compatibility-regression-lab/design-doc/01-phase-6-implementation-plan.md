@@ -38,7 +38,7 @@ RelatedFiles:
       Note: Durable hydration store that should become the cmd/web-chat persistence substrate.
 ExternalSources: []
 Summary: "Replace the old Phase 6 idea with a concrete cmd/web-chat port onto evtstream. The deliverable is a detailed migration playbook for severing pkg/webchat from the runtime path while preserving important user-visible behavior and using transcripts/regression evidence to guide the cutover."
-LastUpdated: 2026-04-20T07:34:00-04:00
+LastUpdated: 2026-04-20T08:02:00-04:00
 WhatFor: "Detailed analysis, design, and implementation guide for porting cmd/web-chat to evtstream in a way a new intern can understand and execute."
 WhenToUse: "When planning or implementing the cmd/web-chat cutover off pkg/webchat and onto evtstream, or when onboarding a new contributor to the migration effort."
 ---
@@ -66,7 +66,7 @@ What we need now is a focused final integration phase that answers one hard ques
 
 The answer this phase is designed to produce should be **yes**. But it will only stay yes if we preserve one critical architectural rule from EVT-STREAM-002 and EVT-STREAM-003:
 
-> `pkg/evtstream` is the substrate, `cmd/web-chat` is the application, and any compatibility logic belongs in app-level adapters or app-specific packages, not in the substrate core.
+> `pkg/evtstream` is the substrate, `cmd/web-chat` is the application, and the cutover should end with one new canonical app contract rather than a permanent compatibility layer.
 
 This document is written as a **build manual for a new intern**. It explains the current system, the target architecture, the migration boundary, the file layout that should exist after the port, the sequence of implementation slices, the regression strategy, the role of transcripts, and the exact pitfalls to avoid.
 
@@ -80,7 +80,7 @@ It should be:
 
 1. **keep `cmd/web-chat` as the application shell**,
 2. **replace its runtime path with an `evtstream`-based chat app package**,
-3. **preserve important frontend/user-visible behavior at the app edge**,
+3. **preserve important frontend/user-visible behavior while cutting cleanly to one new canonical web contract**,
 4. **use transcripts and Systemlab to decide what must match, what may diverge, and what should be intentionally dropped**,
 5. **remove `pkg/webchat` from the live runtime path once the new path is proven**.
 
@@ -200,7 +200,7 @@ After the port, the application should still be `cmd/web-chat`, but the runtime 
 ```text
 cmd/web-chat (application shell)
     |
-    +-- request parsing / compatibility handlers
+    +-- canonical HTTP / websocket handlers
     +-- app-owned route composition
     +-- profile/runtime selection
     +-- static UI serving
@@ -250,13 +250,13 @@ This section is the migration map a new intern should keep nearby while working.
 
 These belong in `cmd/web-chat` or an app-specific package after the port:
 
-- request parsing / compatibility handling,
+- request parsing and validation,
+- canonical HTTP / websocket handler logic,
 - profile/runtime selection,
 - route composition,
 - app-specific API response shapes,
 - static UI asset serving,
-- feature flags / cutover routing,
-- frontend-specific compatibility endpoints.
+- feature flags / cutover routing.
 
 ### 4.2 Rebuild on top of `evtstream`
 
@@ -313,8 +313,6 @@ pinocchio/cmd/web-chat/
     handlers_ws.go
     handlers_timeline.go
     handlers_debug.go
-    compat_http.go
-    compat_ws.go
 ```
 
 ### Chat app package on evtstream
@@ -322,24 +320,23 @@ pinocchio/cmd/web-chat/
 ```text
 pinocchio/pkg/evtstream/apps/chat/
   schemas.go
-  handlers.go
+  service.go
   projections.go
   runtime.go
   llm_adapter.go
-  compat.go
 ```
 
-If we want a stricter migration boundary, we can also split:
+If we want a stricter migration boundary, we can also split presentation-facing code from domain/runtime code:
 
 ```text
 pinocchio/pkg/evtstream/apps/chat/
-pinocchio/pkg/evtstream/apps/chatweb/
+pinocchio/cmd/web-chat/app/
 ```
 
 Where:
 
-- `chat/` is the app-level domain model,
-- `chatweb/` is compatibility glue for `cmd/web-chat` expectations.
+- `chat/` is the app-level domain/runtime model,
+- `cmd/web-chat/app/` owns the web-facing handler layer.
 
 ### What should *not* happen
 
@@ -380,7 +377,7 @@ func buildApp() {
     chatapp.Install(hub, runtimeDeps)
     hub.Run(ctx)
 
-    mountHTTPHandlers(hub, ws, appCompatHandlers)
+    mountHTTPHandlers(hub, ws, appHandlers)
 }
 ```
 
@@ -433,48 +430,60 @@ These are already the semantics proved in Phases 3–5. The port should *reuse t
 
 ---
 
-## 7. Compatibility Strategy: How Much Old Wire Shape to Preserve
+## 7. Clean-Cut Strategy: One New Canonical Web Contract
 
 This is one of the most important practical decisions in the whole migration.
 
-### Recommended strategy: compatibility-first at the app edge
+### Recommended strategy: no runtime backwards-compatibility layer
 
-Keep the migration manageable by preserving old-ish request/response shapes where the frontend or operational tooling still depends on them.
+Do the cutover with one new canonical `cmd/web-chat` web contract and migrate the frontend in lockstep.
 
 That means:
 
 - the **backend internals** become `evtstream`-native,
-- the **app edge** may temporarily translate to older envelopes.
+- the **frontend** is updated to speak the new contract,
+- the **runtime path** does not preserve old request/response or websocket shapes merely because they existed before.
 
 ### Why this is the right tradeoff
 
 It gives us:
 
 - a cleaner backend cutover,
-- lower frontend blast radius,
-- explicit compatibility code instead of accidental compatibility.
+- a cleaner frontend cutover,
+- fewer hidden legacy assumptions,
+- no temptation to recreate `pkg/webchat` behavior behind thin adapters.
 
-### What to preserve first
+### What still must be preserved
 
-Preserve only the user-visible or frontend-visible behavior that matters:
+Preserve only the user-visible or product-visible behavior that matters:
 
-- prompt submission shape,
-- websocket connect/subscribe flow,
-- timeline hydration endpoint semantics,
-- reconnect behavior,
+- prompt submission as a visible workflow,
+- live streaming behavior,
+- timeline/history visibility,
+- reconnect/hydration coherence,
 - ordering guarantees that the UI relies on,
-- any critical debug routes used operationally.
+- profile selection,
+- any debug routes we consciously decide still matter.
 
-### What not to preserve blindly
+### What does not need preservation
 
-Do not preserve a behavior just because it existed.
+Do not preserve any of the following merely because the old stack had them:
+
+- old `/chat` payload shapes,
+- old `/ws` handshake details,
+- old websocket envelope names,
+- old `/api/timeline` response schema,
+- old `conv_id` naming,
+- old hello/ping/pong conventions,
+- old debug endpoints that only existed to support the previous runtime.
+
+### How to classify differences
 
 Each legacy behavior should be classified as:
 
-- **must preserve**,
-- **may preserve at app edge**,
-- **intentionally drop**,
-- **replace with clearer new behavior**.
+- **must preserve as product behavior**,
+- **replace with a clearer new canonical behavior**,
+- **intentionally drop**.
 
 This classification should be documented explicitly in the migration playbook artifacts.
 
@@ -514,7 +523,7 @@ The frontend migration may change:
 - Redux/client state wiring,
 - buffering/replay implementation details.
 
-Those changes are acceptable as long as they stay at the application edge and do not leak webchat-specific compatibility behavior into `pkg/evtstream` core.
+Those changes are acceptable as long as they define the new canonical application contract and do not leak webchat-specific legacy behavior into `pkg/evtstream` core.
 
 ### 8.3 Recommended frontend implementation approach
 
@@ -617,9 +626,9 @@ This is where the migration becomes safe.
 Goal: replace old websocket live delivery with `evtstream/transport/ws`.
 
 Requirements:
-- compatibility-first envelope translation if needed,
+- canonical websocket contract owned by the new app,
 - reconnect via snapshot-before-live,
-- explicit mapping for any legacy hello/ping/pong expectations.
+- no legacy hello/ping/pong emulation unless consciously retained as part of the new contract.
 
 ### Slice 4: Port timeline hydration and persistence
 
@@ -667,8 +676,8 @@ Systemlab should not be merely a “legacy comparison museum.” It should becom
 | Phase 6 — cmd/web-chat Port / Migration Playbook                                              |
 +--------------------------------------+---------------------------------------------------------+
 | [Scenario] streaming chat            | [Preserve / Change / Drop Matrix]                       |
-| [Run migrated path] [Load fixture]   | prompt shape: preserve                                  |
-| [Export transcript]                  | ws hello shape: app-edge compat                         |
+| [Run migrated path] [Load fixture]   | prompt workflow: preserve                               |
+| [Export transcript]                  | ws protocol: replace with canonical evtstream app flow  |
 |                                      | reconnect semantics: replace with snapshot-before-live  |
 +--------------------------------------+---------------------------+-----------------------------+
 | [Legacy / Historical Transcript]                                  | [New evtstream Path]       |
@@ -757,11 +766,11 @@ Some historical behavior will not be worth preserving.
 
 If we keep every quirk, we slow down the cutover and muddy the architecture.
 
-### Risk 3: frontend dependence hidden inside old response shapes
+### Risk 3: frontend dependence hidden inside implicit behavior
 
-A compatibility-first strategy is good, but only if compatibility code is explicit.
+Even without a compatibility layer, the frontend can still depend on subtle old assumptions about timing, identity, hydration order, and event visibility.
 
-If we do not document which frontend assumptions still exist, the port will become fragile and surprising.
+If we do not document those assumptions explicitly, the port will become fragile and surprising.
 
 ### Risk 4: split-brain runtime during migration
 
@@ -802,7 +811,7 @@ Start with these concrete steps:
 - inventory the current `cmd/web-chat` public/runtime behavior,
 - write preserve/change/drop matrix,
 - define target `evtstream` chat app package layout,
-- choose compatibility-first or clean-cut for each route,
+- define the new canonical contract for each route and websocket flow,
 - implement one migrated happy-path scenario,
 - capture transcripts,
 - build Phase 6 Systemlab comparison page around those artifacts.
@@ -829,7 +838,8 @@ Phase 6 should be considered complete when a reviewer can say all of the followi
 - `cmd/web-chat` runs on top of `evtstream` for at least one end-to-end real scenario,
 - websocket live delivery uses the new transport path,
 - hydration and restart use the new store path,
-- compatibility behavior is explicit and documented,
+- no runtime compatibility layer is required for the live path,
+- the new canonical web contract is explicit and documented,
 - `pkg/webchat` is no longer required in the live runtime path,
 - transcripts exist that explain the migration decisions,
 - Systemlab Phase 6 makes the migration understandable and inspectable.

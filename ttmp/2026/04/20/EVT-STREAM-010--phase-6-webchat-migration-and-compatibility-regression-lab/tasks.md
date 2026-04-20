@@ -6,7 +6,7 @@
 - [ ] Inventory the current `cmd/web-chat` public/runtime behavior that actually matters for migration.
 - [ ] Write a preserve / change / drop matrix for routes, websocket behavior, hydration behavior, and debug surfaces.
 - [ ] Define the target `evtstream`-backed `cmd/web-chat` package layout and app/runtime boundaries.
-- [ ] Decide which compatibility behavior remains at the app edge and which legacy behavior is intentionally dropped.
+- [ ] Define the new canonical web contract and explicitly list which legacy runtime behaviors are intentionally dropped.
 
 ### Framework and app implementation
 - [ ] Evolve the current chat example into an app-grade `evtstream` chat package suitable for `cmd/web-chat`.
