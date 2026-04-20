@@ -44,6 +44,23 @@
 - [x] Tag each difference as preserve / change / drop, intentional / bug / follow-up.
 - [ ] Document the final cutover recommendation and the removal plan for remaining `pkg/webchat` runtime dependencies.
 
+### Slice G — Real inference backend on the canonical path
+- [x] Replace the fake echo-only canonical backend path with runtime-resolved inference wiring.
+- [x] Reuse app-edge profile/runtime resolution for the canonical submit path.
+- [x] Translate runtime engine events into canonical evtstream chat events.
+- [ ] Validate a successful real provider-backed canonical run end to end (currently blocked on missing API key for openai on this machine).
+
+### Slice H — User-message projection on the canonical path
+- [x] Emit a canonical user-message event when a prompt is accepted.
+- [x] Persist user and assistant messages as separate canonical timeline entities.
+- [x] Ensure canonical snapshots include the user message as well as the assistant message state.
+
+### Slice I — Frontend role/content alignment for canonical chat entities
+- [x] Stop assuming canonical messages are always assistant messages.
+- [x] Map canonical `role` and `content` fields from snapshots.
+- [x] Map canonical `role` and `content` fields from live websocket UI events.
+- [x] Browser-validate that the user message is visible in the migrated UI.
+
 ## Exit Criteria
 
 - [x] `cmd/web-chat` runs on top of `evtstream` for at least one end-to-end real scenario.

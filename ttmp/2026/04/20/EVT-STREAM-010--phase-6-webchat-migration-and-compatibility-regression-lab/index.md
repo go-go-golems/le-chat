@@ -45,6 +45,7 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 - **`reference/05-legacy-flow-transcript.json`** — deterministic harness capture of the legacy `/chat` + `/ws` + `/api/timeline` flow used as historical expectation evidence.
 - **`reference/06-canonical-flow-transcript.json`** — deterministic harness capture of the canonical session-based `/api/chat/...` flow.
 - **`reference/07-legacy-vs-canonical-flow-comparison.md`** — preserve/change/drop comparison that tags the observed flow differences as intentional, preserved, dropped, or still needing follow-up.
+- **`reference/08-runtime-wired-user-message-snapshot.json`** — canonical snapshot captured after wiring runtime-resolved inference and user-message projection; on this machine the assistant stops with `no API key for openai`, but the artifact shows both user and assistant entities flowing through the new stack.
 
 ## Status
 
