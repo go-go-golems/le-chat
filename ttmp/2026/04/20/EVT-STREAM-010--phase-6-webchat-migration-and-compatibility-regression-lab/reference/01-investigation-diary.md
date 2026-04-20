@@ -23,7 +23,7 @@ RelatedFiles:
       Note: Concrete execution checklist for the ticket.
 ExternalSources: []
 Summary: "Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints."
-LastUpdated: 2026-04-20T13:05:00-04:00
+LastUpdated: 2026-04-20T13:25:00-04:00
 WhatFor: "Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work."
 WhenToUse: "When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups."
 ---
@@ -433,3 +433,149 @@ cd pinocchio && go test ./cmd/web-chat/... -count=1
   - `POST /api/chat/sessions/:sessionId/messages`
   - `GET /api/chat/sessions/:sessionId`
   - `GET /api/chat/ws`
+
+## Step 5: Switch the main frontend to the canonical session-based contract and validate it in a real browser
+
+Once the canonical handlers existed in the real command, the next slice was finally the one that makes the migration feel visible: point the real frontend at the new backend path. I updated the main chat widget to create sessions and submit messages through the new `/api/chat/sessions/...` routes, rewrote the websocket manager around the canonical `/api/chat/ws` subscribe/snapshot/ui-event flow, and kept the visible UI surface the same.
+
+This was the first slice that exercised the new path end to end in a real browser. I ran a temporary `cmd/web-chat` server with a minimal profile registry containing `gpt-5-nano-low`, ran the Vite frontend against it, sent a real prompt through the new path, and then reloaded the page to confirm that the new snapshot-before-live logic restored the transcript coherently.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 1)
+
+**Assistant interpretation:** Continue the migration by updating the real frontend so it talks to the canonical evtstream-backed backend path and validate the result in an actual browser.
+
+**Inferred user intent:** Move the cutover from backend-only scaffolding to a real user-visible migrated flow.
+
+**Commit (code):** 391636a66a9e614207d63ffc6a1aeab72d44b099 — "feat(web-chat): switch frontend to canonical chat routes"
+
+### What I did
+- Updated `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx` to:
+  - use `sessionId` in the URL,
+  - create a session via `POST /api/chat/sessions` when needed,
+  - submit prompts via `POST /api/chat/sessions/:sessionId/messages`,
+  - connect to the canonical websocket path before sending.
+- Rewrote `pinocchio/cmd/web-chat/web/src/ws/wsManager.ts` so the normal chat UI now uses:
+  - `/api/chat/ws`,
+  - subscribe frames,
+  - websocket-delivered snapshot hydration,
+  - canonical `ui-event` frames instead of the old SEM path.
+- Updated `pinocchio/pkg/evtstream/apps/chat/chat.go` so delta events include cumulative text, making frontend message rendering simpler and more robust.
+- Updated `pinocchio/cmd/web-chat/web/vite.config.ts` so `/api` proxying also supports websocket traffic in dev mode.
+- Ran frontend validation:
+
+```bash
+cd pinocchio/cmd/web-chat/web && npm run check
+```
+
+- Ran focused Go validation for the affected backend/app packages:
+
+```bash
+cd pinocchio && go test ./pkg/evtstream/apps/chat ./cmd/web-chat/app ./cmd/web-chat/... -count=1
+```
+
+- Started a real backend with a minimal profile registry:
+
+```bash
+cat >/tmp/webchat-profiles.yaml <<'YAML'
+slug: default
+profiles:
+  gpt-5-nano-low:
+    slug: gpt-5-nano-low
+    extensions:
+      pinocchio.webchat_runtime@v1:
+        system_prompt: You are gpt-5-nano-low.
+YAML
+
+cd pinocchio && nohup go run ./cmd/web-chat web-chat --addr 127.0.0.1:18107 --profile-registries /tmp/webchat-profiles.yaml >/tmp/web-chat-18107.log 2>&1 &
+```
+
+- Started the real frontend in Vite dev mode against that backend:
+
+```bash
+cd pinocchio/cmd/web-chat/web && nohup env VITE_BACKEND_ORIGIN=http://127.0.0.1:18107 npm run dev -- --host 127.0.0.1 --port 5174 >/tmp/web-chat-vite-5174.log 2>&1 &
+```
+
+- Browser-validated with Playwright:
+  - loaded `http://127.0.0.1:5174/`
+  - sent `Explain ordinals in plain language`
+  - observed a finished assistant response
+  - reloaded `?sessionId=...`
+  - confirmed the transcript restored from the new stack
+
+### Why
+- The migration is only meaningful if the real frontend can use the new backend path.
+- Browser validation is the fastest way to detect mismatches in status behavior, websocket timing, URL/session handling, and transcript rendering.
+- Switching the frontend now also exposes the next remaining gap very clearly: durable restart correctness on the real app path.
+
+### What worked
+- `npm run check` passed after the frontend cutover.
+- Focused Go tests for the affected backend/app packages passed.
+- The real browser flow worked end to end against a running `cmd/web-chat` server.
+- The profile UI settled on `gpt-5-nano-low` once the profile API finished loading.
+- The prompt flow produced a finished assistant message through the new canonical path.
+- Reloading the page with `?sessionId=...` restored the transcript after a short hydration delay, proving the new reload/reconnect path works for the migrated flow.
+
+### What didn't work
+- The first browser snapshot right after reload briefly showed an apparently empty transcript and `default` profile before the profile API and websocket snapshot had both settled. Waiting a short moment showed the correct restored state.
+- The browser console still showed existing non-fatal noise:
+  - React/Redux selector warnings about `selectTimelineEntities` returning a new array reference,
+  - initial favicon 404 noise in dev mode.
+
+These did not block the migrated flow, but they are worth cleaning up later.
+
+### What I learned
+- The migrated frontend/backend path is viable in the real app now; this is no longer only Systemlab proof-of-concept work.
+- The canonical websocket flow can replace the old SEM-based normal chat path without redesigning the visible UI.
+- The next important correctness gap is durability/restart on the real app path, not basic routing or websocket viability.
+
+### What was tricky to build
+- The trickiest part was message updates over websocket. The old normal chat UI relied on a SEM pipeline, while the new path emits higher-level chat UI events. To make the frontend cutover clean, I had to make the backend delta events carry cumulative text so the frontend could upsert complete message state instead of trying to concatenate chunks without store reads.
+- Another subtle point was dev-mode websocket proxying. Because the new websocket endpoint lives under `/api/chat/ws`, Vite needed `/api` websocket proxying enabled, not only the old `/ws` path.
+
+### What warrants a second pair of eyes
+- Review `cmd/web-chat/web/src/ws/wsManager.ts`, because it is now the critical normal-chat transport/hydration integration point.
+- Review whether the current transport-level `hello` frame should remain visible to the frontend path long-term or be hidden/reworked later.
+- Review whether `appSlice` should eventually be renamed away from `convId` internally now that the canonical frontend contract is session-based.
+
+### What should be done in the future
+- Capture durable transcript/artifact evidence for the migrated flow in the ticket workspace.
+- Replace the remaining hydration/restart gap with the intended durable store path for the real app.
+- Decide whether to keep backend-created sessions or move to client-generated session ids as the long-term contract.
+
+### Code review instructions
+- Start with frontend files:
+  - `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+  - `pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
+  - `pinocchio/cmd/web-chat/web/vite.config.ts`
+- Then review the small backend support tweak:
+  - `pinocchio/pkg/evtstream/apps/chat/chat.go`
+- Validate with:
+
+```bash
+cd pinocchio/cmd/web-chat/web && npm run check
+cd pinocchio && go test ./pkg/evtstream/apps/chat ./cmd/web-chat/app ./cmd/web-chat/... -count=1
+```
+
+- Optional real browser validation:
+
+```bash
+# backend
+cd pinocchio && go run ./cmd/web-chat web-chat --addr 127.0.0.1:18107 --profile-registries /tmp/webchat-profiles.yaml
+
+# frontend
+cd pinocchio/cmd/web-chat/web && VITE_BACKEND_ORIGIN=http://127.0.0.1:18107 npm run dev -- --host 127.0.0.1 --port 5174
+```
+
+Then open `http://127.0.0.1:5174/`, send a prompt, and reload the resulting `?sessionId=...` URL.
+
+### Technical details
+- Frontend files changed:
+  - `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+  - `pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
+  - `pinocchio/cmd/web-chat/web/vite.config.ts`
+- Backend support tweak:
+  - `pinocchio/pkg/evtstream/apps/chat/chat.go`
+- Browser-validated URL after send:
+  - `http://127.0.0.1:5174/?sessionId=da138fa3-7f5a-497d-be95-04ce86ff6154`

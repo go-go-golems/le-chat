@@ -23,17 +23,17 @@
 - [x] Add focused Go tests for the new handler/service layer.
 
 ### Slice D — Frontend client-layer cutover
-- [ ] Update the frontend client layer to the new canonical backend contract.
-- [ ] Port `ChatWidget.tsx` bootstrap/send flow to the new contract.
-- [ ] Port `wsManager.ts` to the new websocket subscribe/live model.
-- [ ] Port snapshot hydration/timeline normalization to the new contract.
-- [ ] Preserve profile selection and visible status/error behavior through the cutover.
-- [ ] Run browser validation for real UI flows as slices land, using the `gpt-5-nano-low` inference profile when real inference is required.
+- [x] Update the frontend client layer to the new canonical backend contract.
+- [x] Port `ChatWidget.tsx` bootstrap/send flow to the new contract.
+- [x] Port `wsManager.ts` to the new websocket subscribe/live model.
+- [x] Port snapshot hydration/timeline normalization to the new contract.
+- [x] Preserve profile selection and visible status/error behavior through the cutover.
+- [x] Run browser validation for real UI flows as slices land, using the `gpt-5-nano-low` inference profile when real inference is required.
 
 ### Slice E — Hydration, reconnect, and correctness
-- [ ] Replace websocket live delivery with the new transport path in the real app flow.
+- [x] Replace websocket live delivery with the new transport path in the real app flow.
 - [ ] Replace hydration / restart behavior with the new store and hub path.
-- [ ] Prove one reload/reconnect scenario end to end against the new stack.
+- [x] Prove one reload/reconnect scenario end to end against the new stack.
 - [ ] Capture transcript and/or artifact evidence for the migrated flow.
 
 ### Slice F — Sever pkg/webchat from the live path and finalize the playbook
