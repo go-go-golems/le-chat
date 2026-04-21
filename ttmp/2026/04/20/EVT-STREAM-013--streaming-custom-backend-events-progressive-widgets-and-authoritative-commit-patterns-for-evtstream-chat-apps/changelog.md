@@ -10,6 +10,7 @@
 - Implemented Phase 0 cleanup in `pinocchio` (`1ae6834f91f78e818f8413d43087eb814f49a193`): added runtime-owned sink decoration via `WrapSink`, removed canonical `ResolvedRuntime`, updated runtime resolver plumbing, and retired the old canonical wrapper path.
 - Implemented progressive preview and committed agentmode event flow in `pinocchio` (`c59e33812b7a3a5b085bf7a2d52d2a322246443c`): the structured extractor now emits preview events, canonical chat translates preview/commit events, committed state projects to an `AgentMode` entity, and the frontend renders preview and committed cards.
 - Added focused frontend mapping tests and completed real browser validation with `gpt-5-nano-low` in `pinocchio` (`3bb714743078085fb76759f2bddb1c42b41fa40a`).
+- Added an additional extractor test covering incomplete intermediate YAML that later yields a preview snapshot in `pinocchio` (`faacfc6aa10ebaf3fec10ba9a5272e5e19cb1336`).
 
 ## 2026-04-20
 

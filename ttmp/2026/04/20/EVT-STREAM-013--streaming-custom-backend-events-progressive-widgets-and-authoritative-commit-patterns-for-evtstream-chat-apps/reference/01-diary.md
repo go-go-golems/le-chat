@@ -739,3 +739,65 @@ Review this regex for over- and under-matching risk: (?i)(grocery|market|food). 
 - Files changed in this validation step:
   - `pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
   - `pinocchio/cmd/web-chat/web/src/ws/wsManager.test.ts`
+
+## Step 7: Tighten the extractor tests around incomplete intermediate YAML
+
+After the real browser validation, I went back and added one more focused extractor test. The initial idea was to prove recovery from malformed intermediate YAML, but that exposed an important reality of the controller: if the buffer has already accumulated truly broken bytes, later “recovery” is not the same as a stream that was merely incomplete. I adjusted the test to cover the more realistic case we actually care about in streaming mode: an incomplete block-scalar payload that becomes valid once more bytes arrive.
+
+### Prompt Context
+
+**User prompt (verbatim):** (see Step 4)
+
+**Assistant interpretation:** Continue tightening the current slice where useful, especially around the progressive parser’s test coverage.
+
+**Inferred user intent:** Make the implementation robust enough to serve as the basis for a future playbook, not just a one-off feature patch.
+
+**Commit (code):** `faacfc6aa10ebaf3fec10ba9a5272e5e19cb1336` — `test(agentmode): cover incomplete preview yaml`
+
+### What I did
+- Added one more extractor test in `pinocchio/pkg/middlewares/agentmode/structured_extractor_test.go` covering incomplete intermediate YAML that becomes valid after more bytes arrive.
+- Ran:
+
+```bash
+cd pinocchio && go test ./pkg/middlewares/agentmode -count=1
+```
+
+### Why
+- The preview path is fundamentally a streaming parser, so it deserves at least one test showing that an incomplete intermediate state can later yield a useful preview snapshot.
+
+### What worked
+- The revised test passed once it modeled an incomplete block scalar rather than permanently malformed bytes.
+
+### What didn't work
+- My first attempt tried to prove recovery from a genuinely malformed intermediate payload:
+
+```text
+analysis: [unterminated
+```
+
+That test failed because the controller buffer still contained the malformed bytes, so the later input was not a true recovery scenario.
+
+### What I learned
+- There is an important difference between “temporarily incomplete” and “already malformed” in a progressive parser that accumulates bytes.
+- The test suite should reflect realistic stream behavior rather than assume arbitrary parser rewrites of previously buffered content.
+
+### What was tricky to build
+- The subtlety was conceptual rather than syntactic: the controller accumulates bytes, so recovery tests have to model streams that become complete, not streams that overwrite earlier broken content.
+
+### What warrants a second pair of eyes
+- Whether we later want a stronger malformed-churn policy in the extractor itself, beyond simply ignoring parse failures until a later success.
+
+### What should be done in the future
+- Add more churn-oriented tests if the extractor grows more complex or if operators report edge cases from real runs.
+
+### Code review instructions
+- Review only `pinocchio/pkg/middlewares/agentmode/structured_extractor_test.go` for this step.
+- Validate with:
+
+```bash
+cd pinocchio && go test ./pkg/middlewares/agentmode -count=1
+```
+
+### Technical details
+- Files changed in this step:
+  - `pinocchio/pkg/middlewares/agentmode/structured_extractor_test.go`
