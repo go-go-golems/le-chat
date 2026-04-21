@@ -17,7 +17,9 @@ RelatedFiles:
     - Path: ../../../../../../../pinocchio/cmd/web-chat/main.go
       Note: Live cmd/web-chat route wiring now serves only the canonical evtstream-backed app path
     - Path: ../../../../../../../pinocchio/cmd/web-chat/migration_comparison_test.go
-      Note: Historical legacy-vs-canonical harness retained as a temporary regression aid
+      Note: |-
+        Historical legacy-vs-canonical harness retained as a temporary regression aid
+        Historical harness now owns the last legacy request-resolution adapter after profile_policy.go deletion
     - Path: ../../../../../../../pinocchio/cmd/web-chat/profile_policy.go
       Note: Remaining legacy compatibility shim still importing pkg/webchat/http in the main package build graph
     - Path: ../../../../../../../pinocchio/cmd/web-chat/thinkingmode/backend.go
@@ -28,6 +30,7 @@ LastUpdated: 0001-01-01T00:00:00Z
 WhatFor: Give reviewers one final note that says whether the canonical evtstream cutover should be accepted, what evidence supports that call, and which remaining legacy files should be deleted, retained temporarily, or deferred.
 WhenToUse: Use when deciding whether cmd/web-chat should remain on the canonical evtstream path, whether legacy route families should stay gone, and what cleanup remains for pkg/webchat-era artifacts.
 ---
+
 
 
 # Final cutover recommendation and remaining legacy removal plan
@@ -138,19 +141,19 @@ As of the current state, the remaining `pkg/webchat`-era traces break down into 
 
 The live `cmd/web-chat` product path no longer depends on `pkg/webchat` route ownership. The canonical app server under `cmd/web-chat/app` is the live backend. This is the key acceptance criterion, and it is satisfied.
 
-### Category B — legacy compatibility shim still in the `cmd/web-chat` build graph
+### Category B — legacy compatibility shim in the `cmd/web-chat` build graph
 
 File:
 - `pinocchio/cmd/web-chat/profile_policy.go`
 
 Current status:
-- no longer needed for the live canonical app path,
-- still imports `pkg/webchat/http`,
-- still exists mainly to support old-style request-resolution behavior and the migration comparison harness.
+- **now removed**,
+- its old request-resolution wrapper logic was copied into the historical migration harness test instead,
+- the live `cmd/web-chat` main package no longer imports `pkg/webchat/http` through this shim.
 
-**Recommendation:** delete this next.
+**Recommendation:** treat this cleanup as complete.
 
-This is the cleanest remaining deletion target because it keeps a `pkg/webchat/http` dependency in the `cmd/web-chat` main package even though the live app no longer uses it.
+This was the cleanest immediate deletion target because it kept a `pkg/webchat/http` dependency in the `cmd/web-chat` main package even though the live app no longer used it.
 
 ### Category C — test-only historical regression harness
 
@@ -190,15 +193,13 @@ The recommended cleanup order is intentionally narrow and low-risk.
 Target:
 - `cmd/web-chat/profile_policy.go`
 
-Why first:
-- it is in the `main` package,
-- it keeps a `pkg/webchat/http` dependency in the `cmd/web-chat` build graph,
-- the canonical app path already has the replacement in `cmd/web-chat/profiles`.
+Status:
+- **completed**
 
-Suggested execution:
-1. update `migration_comparison_test.go` so it no longer depends on `newProfileRequestResolver(...)` or the `webhttp.ResolvedConversationRequest` transport helper path from `profile_policy.go`,
-2. delete `profile_policy.go`,
-3. run focused `cmd/web-chat` tests.
+What happened:
+1. `migration_comparison_test.go` gained a local legacy request-resolver adapter,
+2. `profile_policy.go` was deleted,
+3. focused `cmd/web-chat` tests were re-run successfully.
 
 ### Phase R2 — decide whether the legacy migration comparison harness has served its purpose
 
@@ -247,7 +248,6 @@ My recommendation is to treat this as a **separate cleanup ticket or later extra
 
 ### Risks that remain but do not block acceptance
 
-- `profile_policy.go` still pollutes the `cmd/web-chat` build graph with a legacy transport dependency,
 - the historical comparison harness still references legacy code,
 - `thinkingmode` remains a confusing but inactive island,
 - duplicate EVT-STREAM-010 ticket workspaces still make some `docmgr` ticket-scoped commands ambiguous.
@@ -284,7 +284,6 @@ then the answer is:
 
 Recommended next actions after accepting this cutover note:
 
-1. delete `cmd/web-chat/profile_policy.go` after adjusting the migration comparison harness,
-2. decide whether to keep or retire `cmd/web-chat/migration_comparison_test.go` after one stabilization window,
-3. decide whether `cmd/web-chat/thinkingmode/*` is worth retaining as a tutorial island,
-4. leave any full `pkg/webchat` package retirement to a separate cleanup step rather than bundling it into the already-successful cutover.
+1. decide whether to keep or retire `cmd/web-chat/migration_comparison_test.go` after one stabilization window,
+2. decide whether `cmd/web-chat/thinkingmode/*` is worth retaining as a tutorial island,
+3. leave any full `pkg/webchat` package retirement to a separate cleanup step rather than bundling it into the already-successful cutover.

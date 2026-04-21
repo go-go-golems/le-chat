@@ -13,6 +13,8 @@ DocType: reference
 Intent: long-term
 Owners: []
 RelatedFiles:
+    - Path: ../../../../../../../pinocchio/cmd/web-chat/migration_comparison_test.go
+      Note: Step 13 moved the legacy request-policy adapter into the historical comparison harness
     - Path: ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/01-phase-6-implementation-plan.md
       Note: Main Phase 6 implementation guide and slice order.
     - Path: ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/03-current-cmd-web-chat-behavior-inventory.md
@@ -29,6 +31,7 @@ LastUpdated: 2026-04-20T18:42:00-04:00
 WhatFor: Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work.
 WhenToUse: When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups.
 ---
+
 
 
 # Diary
@@ -1425,3 +1428,94 @@ cd le-chat && docmgr doctor --ticket EVT-STREAM-010 --stale-after 30
   - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/index.md`
   - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/changelog.md`
   - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/01-investigation-diary.md`
+
+## Step 13: Delete `profile_policy.go` and localize the remaining legacy request adapter to the historical harness
+
+The final recommendation doc had already identified `profile_policy.go` as the cleanest next deletion target, so I used this step to actually remove it. The live app does not need it anymore; only the old migration comparison harness still needed the legacy request-resolution behavior. Instead of keeping that shim in the `main` package, I moved a tiny legacy adapter into the test file that still needs it and deleted the production file.
+
+This is a good cleanup slice because it reduces real legacy drag without changing the accepted canonical product path. The live `cmd/web-chat` build graph is now cleaner: it no longer imports `pkg/webchat/http` through the main package just to support a historical harness.
+
+### Prompt Context
+
+**User prompt (verbatim):** "1. remove profile_policy.go. 
+
+2. what's different in the thinking mode featuers than agent mode? they should be similar?"
+
+**Assistant interpretation:** Delete the legacy profile-policy shim and then explain how the old thinking-mode feature differs from the now-live agentmode path.
+
+**Inferred user intent:** Continue the legacy cleanup and understand whether thinking mode is conceptually redundant with agent mode or whether it represents a distinct feature shape.
+
+**Commit (code):** `8b4e91233487e74a9731a05ec2915f032ab40c3d` — `refactor(web-chat): drop legacy profile policy shim`
+
+### What I did
+- Added a test-local legacy request resolver adapter inside:
+  - `pinocchio/cmd/web-chat/migration_comparison_test.go`
+- Copied the small amount of legacy behavior still needed by that test:
+  - old `/chat` body decoding via `webhttp.ChatRequestBody`
+  - old `/ws?conv_id=...` resolution path
+  - conversion from `profiles.ConversationPlan` to `webhttp.ResolvedConversationRequest`
+- Replaced the test’s use of `newProfileRequestResolver(...)` with a test-local `newLegacyProfileRequestResolver(...)`.
+- Replaced the test’s use of `registerProfileAPIHandlers(...)` with a test-local `registerLegacyProfileAPIHandlers(...)`.
+- Deleted:
+  - `pinocchio/cmd/web-chat/profile_policy.go`
+- Ran:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+```
+
+### Why
+- `profile_policy.go` was no longer part of the live canonical path.
+- Keeping it in the `main` package only preserved a legacy dependency for a test harness.
+- Historical compatibility logic belongs with the historical test that still needs it, not in the production build graph.
+
+### What worked
+- The adapter could be moved entirely into `migration_comparison_test.go`.
+- `profile_policy.go` deleted cleanly.
+- A rerun of `go test ./cmd/web-chat/... -count=1` passed after the cleanup.
+
+### What didn't work
+- The first test run after deleting the file exposed an unrelated, transient panic in `cmd/web-chat/app` tests:
+
+```text
+panic: send on closed channel
+...
+github.com/go-go-golems/pinocchio/pkg/evtstream/transport/ws.(*Server).sendEnvelope
+```
+
+I reran the same focused command immediately afterward:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+```
+
+and it passed. So the cleanup itself compiled correctly; the failure was a flaky pre-existing test/runtime timing issue rather than a deterministic regression from the `profile_policy.go` deletion.
+
+### What I learned
+- The old profile-policy shim had shrunk to almost pure harness compatibility glue.
+- Deleting it was easier than preserving it because the truly needed logic was small and local to the historical test.
+
+### What was tricky to build
+- The subtle part was not the deletion itself; it was deciding where the leftover legacy behavior should live. The right answer was “in the one historical regression test that still models the old world,” not in the production main package.
+
+### What warrants a second pair of eyes
+- The test-local legacy adapter in `pinocchio/cmd/web-chat/migration_comparison_test.go`, just to ensure it preserves the intended old comparison semantics without accidentally becoming a new shared abstraction.
+
+### What should be done in the future
+- Decide how long to keep `migration_comparison_test.go` at all.
+- Revisit `thinkingmode` next if we want to continue trimming residual `pkg/webchat` references.
+
+### Code review instructions
+- Review in this order:
+  1. `pinocchio/cmd/web-chat/migration_comparison_test.go`
+  2. deletion of `pinocchio/cmd/web-chat/profile_policy.go`
+- Validate with:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+```
+
+### Technical details
+- Files changed in this step:
+  - `pinocchio/cmd/web-chat/migration_comparison_test.go`
+  - `pinocchio/cmd/web-chat/profile_policy.go` (deleted)
