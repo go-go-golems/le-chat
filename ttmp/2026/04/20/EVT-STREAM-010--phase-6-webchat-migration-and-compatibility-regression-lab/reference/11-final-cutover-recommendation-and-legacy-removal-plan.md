@@ -16,14 +16,10 @@ RelatedFiles:
       Note: Canonical session/create/submit/websocket server path used for the acceptance recommendation
     - Path: ../../../../../../../pinocchio/cmd/web-chat/main.go
       Note: Live cmd/web-chat route wiring now serves only the canonical evtstream-backed app path
-    - Path: ../../../../../../../pinocchio/cmd/web-chat/migration_comparison_test.go
-      Note: |-
-        Historical legacy-vs-canonical harness retained as a temporary regression aid
-        Historical harness now owns the last legacy request-resolution adapter after profile_policy.go deletion
-    - Path: ../../../../../../../pinocchio/cmd/web-chat/profile_policy.go
-      Note: Remaining legacy compatibility shim still importing pkg/webchat/http in the main package build graph
-    - Path: ../../../../../../../pinocchio/cmd/web-chat/thinkingmode/backend.go
-      Note: Deferred tutorial-island artifact still referencing pkg/webchat
+    - Path: ../../../../../../../pinocchio/cmd/web-chat/web/src/debug-ui/api/debugApi.ts
+      Note: Legacy thinking-mode flattening references were removed during final cmd/web-chat cleanup
+    - Path: ../../../../../../../pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.stories.tsx
+      Note: Storybook references to the deleted thinking-mode feature were removed during final cmd/web-chat cleanup
 ExternalSources: []
 Summary: Final recommendation for the Phase 6 cmd/web-chat cutover, including current readiness assessment, explicit acceptance call, and a concrete plan for removing or deferring remaining pkg/webchat-era artifacts.
 LastUpdated: 0001-01-01T00:00:00Z
@@ -133,7 +129,7 @@ These legacy details should **not** be restored merely for compatibility nostalg
 
 The important question is no longer “is `pkg/webchat` still around somewhere in the repo?” The important question is “what is still left in the `cmd/web-chat` area, and does it affect the live cutover?”
 
-As of the current state, the remaining `pkg/webchat`-era traces break down into four categories.
+As of the current state, the remaining `pkg/webchat`-era traces inside `cmd/web-chat` have now been removed. The earlier categories below are retained mainly as historical bookkeeping so reviewers can see what was cleaned up and what remains only at the broader repository level.
 
 ### Category A — live runtime path
 
@@ -161,28 +157,28 @@ File:
 - `pinocchio/cmd/web-chat/migration_comparison_test.go`
 
 Current status:
-- intentionally still uses legacy `pkg/webchat` and `pkg/webchat/http` to generate historical comparison artifacts,
-- useful as long as we still want a direct old-vs-new harness inside the repo.
+- **now removed**,
+- the historical comparison artifacts remain in the ticket workspace,
+- the repo no longer keeps a live `cmd/web-chat` test that imports `pkg/webchat` only to recreate the old world.
 
-**Recommendation:** keep temporarily, but treat it as a time-boxed historical harness.
+**Recommendation:** treat this cleanup as complete.
 
-This is not a blocker to accepting the cutover. It is a review aid. However, once the team decides the historical comparison window is closed, this test can be archived or removed.
+The saved artifacts are enough historical evidence for the cutover review. Keeping the legacy harness in-tree was no longer worth the continued `pkg/webchat` reference inside `cmd/web-chat`.
 
 ### Category D — dead or tutorial-island artifact
 
 Files:
-- `pinocchio/cmd/web-chat/thinkingmode/backend.go`
-- `pinocchio/cmd/web-chat/thinkingmode/backend_test.go`
-- related `cmd/web-chat/thinkingmode/pb/*`
+- `pinocchio/cmd/web-chat/thinkingmode/*`
+- `pinocchio/cmd/web-chat/web/src/features/thinkingMode/*`
 
 Current status:
-- not wired into the live main app,
-- still imports `pkg/webchat`,
-- effectively a tutorial/island artifact rather than an active part of the canonical product.
+- **now removed**,
+- the old backend/webchat thinking-mode island and its frontend feature module are gone,
+- no `thinkingmode` or `thinking_mode` feature path remains in `cmd/web-chat`.
 
-**Recommendation:** defer deletion only if someone still wants it as a self-contained example. Otherwise remove it in a follow-up cleanup.
+**Recommendation:** treat this cleanup as complete.
 
-This is not a Phase 6 cutover blocker. It is a repository hygiene decision.
+Removing it reduced confusion because the feature was not live, not canonical, and not aligned with the current `agentmode` architecture.
 
 ## Removal plan
 
@@ -201,26 +197,32 @@ What happened:
 2. `profile_policy.go` was deleted,
 3. focused `cmd/web-chat` tests were re-run successfully.
 
-### Phase R2 — decide whether the legacy migration comparison harness has served its purpose
+### Phase R2 — remove the legacy migration comparison harness from `cmd/web-chat`
 
 Target:
 - `cmd/web-chat/migration_comparison_test.go`
 
-Decision options:
-- **keep for one more stabilization window** if reviewers still want the direct old-vs-new harness in-tree,
-- **archive/remove** once the canonical path is accepted as the long-term baseline and the saved artifacts are considered sufficient historical evidence.
+Status:
+- **completed**
 
-My recommendation is to **keep it for one short stabilization window**, then delete it.
+What happened:
+1. the historical comparison test was deleted,
+2. the ticket artifacts remain as the preserved review evidence,
+3. `cmd/web-chat` no longer imports `pkg/webchat` through this harness.
 
-### Phase R3 — remove or archive `thinkingmode` if no owner emerges
+### Phase R3 — remove the old `thinkingmode` island
 
 Target:
 - `cmd/web-chat/thinkingmode/*`
+- `cmd/web-chat/web/src/features/thinkingMode/*`
 
-This is a low-priority cleanup because it is not part of the live cutover path. The decision here should be pragmatic:
+Status:
+- **completed**
 
-- if it is still useful as an isolated tutorial/example, leave it alone and label it clearly as non-product code,
-- if nobody is using it, remove it to reduce confusion and residual `pkg/webchat` references.
+What happened:
+1. the unused backend/tutorial island was deleted,
+2. the unused frontend feature module and story/test references were removed,
+3. the `cmd/web-chat` tree no longer contains `thinkingmode` feature references.
 
 ### Phase R4 — broader `pkg/webchat` retirement
 
@@ -248,9 +250,8 @@ My recommendation is to treat this as a **separate cleanup ticket or later extra
 
 ### Risks that remain but do not block acceptance
 
-- the historical comparison harness still references legacy code,
-- `thinkingmode` remains a confusing but inactive island,
 - duplicate EVT-STREAM-010 ticket workspaces still make some `docmgr` ticket-scoped commands ambiguous.
+- broader repository-level `pkg/webchat` retirement is still a separate follow-up outside the now-clean `cmd/web-chat` tree.
 
 These are all real cleanup items, but none of them justify reopening the route/runtime cutover decision.
 
@@ -284,6 +285,5 @@ then the answer is:
 
 Recommended next actions after accepting this cutover note:
 
-1. decide whether to keep or retire `cmd/web-chat/migration_comparison_test.go` after one stabilization window,
-2. decide whether `cmd/web-chat/thinkingmode/*` is worth retaining as a tutorial island,
-3. leave any full `pkg/webchat` package retirement to a separate cleanup step rather than bundling it into the already-successful cutover.
+1. leave any full `pkg/webchat` package retirement to a separate cleanup step rather than bundling it into the already-successful cutover.
+2. optionally trim any non-product historical docs/tests elsewhere in the repo that still talk about the removed legacy path.

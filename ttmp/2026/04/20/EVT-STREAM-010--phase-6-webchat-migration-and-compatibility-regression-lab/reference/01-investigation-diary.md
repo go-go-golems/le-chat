@@ -1519,3 +1519,100 @@ cd pinocchio && go test ./cmd/web-chat/... -count=1
 - Files changed in this step:
   - `pinocchio/cmd/web-chat/migration_comparison_test.go`
   - `pinocchio/cmd/web-chat/profile_policy.go` (deleted)
+
+## Step 14: Remove the remaining `pkg/webchat` and `thinkingmode` traces from `cmd/web-chat`
+
+After deleting `profile_policy.go`, the last remaining `pkg/webchat` references inside `cmd/web-chat` were the historical migration comparison harness and the dead `thinkingmode` island. I removed both. That leaves the `cmd/web-chat` tree aligned with the acceptance note: the live app path is canonical, and the command subtree itself no longer carries legacy webchat code or dormant thinking-mode feature modules.
+
+This step also cleaned the frontend side of that dead feature. The old thinking-mode story/test/feature module under `web/src/features/thinkingMode` was not live and was not architecturally aligned with the current `agentmode` implementation, so it was removed rather than ported.
+
+### Prompt Context
+
+**User prompt (verbatim):** (same as Step 13)
+
+**Assistant interpretation:** Finish the cleanup by removing the old thinking-mode feature and any remaining `pkg/webchat` references from the `cmd/web-chat` tree.
+
+**Inferred user intent:** End up with a clean `cmd/web-chat` subtree that no longer mixes canonical evtstream code with legacy webchat-era leftovers.
+
+**Commit (code):** `ca22a507015ba1066ce7631d06c1da0faa5ddc24` — `refactor(web-chat): drop thinking mode and legacy harness`
+
+### What I did
+- Deleted the historical comparison harness:
+  - `pinocchio/cmd/web-chat/migration_comparison_test.go`
+- Deleted the old thinking-mode backend/tutorial island:
+  - `pinocchio/cmd/web-chat/thinkingmode/backend.go`
+  - `pinocchio/cmd/web-chat/thinkingmode/backend_test.go`
+  - `pinocchio/cmd/web-chat/thinkingmode/events.go`
+  - `pinocchio/cmd/web-chat/thinkingmode/isolation_test.go`
+  - `pinocchio/cmd/web-chat/thinkingmode/pb/*`
+- Deleted the old thinking-mode frontend feature module:
+  - `pinocchio/cmd/web-chat/web/src/features/thinkingMode/*`
+- Updated frontend/story/debug references:
+  - `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.stories.tsx`
+  - `pinocchio/cmd/web-chat/web/src/debug-ui/ui/presentation/timeline.ts`
+  - `pinocchio/cmd/web-chat/web/src/debug-ui/ui/presentation/presentation.test.ts`
+  - `pinocchio/cmd/web-chat/web/src/debug-ui/api/debugApi.ts`
+- Verified there were no remaining matches with:
+
+```bash
+cd pinocchio && rg -n 'pkg/webchat|github.com/go-go-golems/pinocchio/pkg/webchat|thinkingmode|thinking-mode|thinking_mode|registerThinkingModeModule' cmd/web-chat -g'*.go' -g'*.ts' -g'*.tsx'
+```
+
+which returned no matches.
+
+- Ran:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+cd pinocchio/cmd/web-chat/web && npm run check
+```
+
+### Why
+- The user explicitly asked to remove the old thinking-mode feature and any remaining references to old `pkg/webchat`.
+- The migration comparison harness had served its purpose once the saved ticket artifacts existed.
+- The old thinking-mode module was not live and was more misleading than helpful once `agentmode` became the canonical structured-side-channel feature.
+
+### What worked
+- The entire `cmd/web-chat` tree is now free of `pkg/webchat` references.
+- The obsolete thinking-mode backend and frontend feature modules deleted cleanly.
+- Focused Go tests and frontend checks still passed after the cleanup.
+
+### What didn't work
+- Re-running `docmgr doctor --ticket EVT-STREAM-010 --stale-after 30` still surfaced the already-known duplicate-workspace problem from the separate stray `EVT-STREAM-010` workspace rather than the real Phase 6 docs. The same unknown-topics + invalid-frontmatter findings from that duplicate workspace remain.
+
+### What I learned
+- Once the ticket artifacts existed, deleting the in-tree legacy comparison harness was the right call: historical evidence belongs in the ticket workspace, not indefinitely in the command tree.
+- `thinkingmode` was not merely “unused”; it was also architecturally divergent from the new `agentmode` path, which made deletion cleaner than trying to preserve it.
+
+### What was tricky to build
+- The main subtlety was deciding what counted as a thinking-mode reference worth deleting. I removed both the feature module itself and the small supporting UI/debug references so the tree no longer implies a live thinking-mode capability.
+
+### What warrants a second pair of eyes
+- Review whether deleting `migration_comparison_test.go` is acceptable now that the saved ticket artifacts are the sole historical evidence.
+- Review the small debug-ui/storybook cleanup edits to make sure they do not remove anything unintentionally beyond the dead thinking-mode feature.
+
+### What should be done in the future
+- If we ever want a feature like thinking mode again, it should be reintroduced as a canonical evtstream app feature using the same architectural pattern as `agentmode`, not by reviving the deleted webchat-era island.
+
+### Code review instructions
+- Review in this order:
+  1. `git diff -- cmd/web-chat/migration_comparison_test.go`
+  2. deleted `cmd/web-chat/thinkingmode/*`
+  3. deleted `cmd/web-chat/web/src/features/thinkingMode/*`
+  4. small supporting edits under `web/src/debug-ui` and `web/src/webchat/ChatWidget.stories.tsx`
+- Validate with:
+
+```bash
+cd pinocchio && go test ./cmd/web-chat/... -count=1
+cd pinocchio/cmd/web-chat/web && npm run check
+```
+
+### Technical details
+- Files changed in this step:
+  - `pinocchio/cmd/web-chat/migration_comparison_test.go` (deleted)
+  - `pinocchio/cmd/web-chat/thinkingmode/*` (deleted)
+  - `pinocchio/cmd/web-chat/web/src/features/thinkingMode/*` (deleted)
+  - `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.stories.tsx`
+  - `pinocchio/cmd/web-chat/web/src/debug-ui/ui/presentation/timeline.ts`
+  - `pinocchio/cmd/web-chat/web/src/debug-ui/ui/presentation/presentation.test.ts`
+  - `pinocchio/cmd/web-chat/web/src/debug-ui/api/debugApi.ts`
