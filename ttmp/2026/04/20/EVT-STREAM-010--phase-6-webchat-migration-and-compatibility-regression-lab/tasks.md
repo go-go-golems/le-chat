@@ -42,7 +42,7 @@
 - [x] Capture new `evtstream`-backed transcripts for the same flows.
 - [x] Build Phase 6 Systemlab page as a migration/regression inspection console.
 - [x] Tag each difference as preserve / change / drop, intentional / bug / follow-up.
-- [ ] Document the final cutover recommendation and the removal plan for remaining `pkg/webchat` runtime dependencies.
+- [x] Document the final cutover recommendation and the removal plan for remaining `pkg/webchat` runtime dependencies.
 
 ### Slice G — Real inference backend on the canonical path
 - [x] Replace the fake echo-only canonical backend path with runtime-resolved inference wiring.
@@ -69,7 +69,7 @@
 ## Exit Criteria
 
 - [x] `cmd/web-chat` runs on top of `evtstream` for at least one end-to-end real scenario.
-- [ ] The new path preserves the required user-visible behaviors or documents intentional divergences explicitly.
+- [x] The new path preserves the required user-visible behaviors or documents intentional divergences explicitly.
 - [x] Systemlab Phase 6 demonstrates the migration with transcript-backed evidence.
 - [x] Automated tests and regression fixtures cover the main migration invariants.
-- [ ] The resulting artifacts form a reusable migration playbook for later application ports.
+- [x] The resulting artifacts form a reusable migration playbook for later application ports.

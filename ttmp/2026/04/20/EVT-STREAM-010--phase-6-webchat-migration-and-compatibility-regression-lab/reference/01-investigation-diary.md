@@ -13,20 +13,23 @@ DocType: reference
 Intent: long-term
 Owners: []
 RelatedFiles:
-    - Path: le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/01-phase-6-implementation-plan.md
+    - Path: ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/01-phase-6-implementation-plan.md
       Note: Main Phase 6 implementation guide and slice order.
-    - Path: le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/03-current-cmd-web-chat-behavior-inventory.md
+    - Path: ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/03-current-cmd-web-chat-behavior-inventory.md
       Note: Current behavior inventory used to ground the first execution slice.
-    - Path: le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/04-preserve-change-drop-matrix.md
+    - Path: ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/design-doc/04-preserve-change-drop-matrix.md
       Note: Preserve/change/drop decisions for the cutover.
-    - Path: le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/tasks.md
+    - Path: ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/11-final-cutover-recommendation-and-legacy-removal-plan.md
+      Note: Step 12 final acceptance note and cleanup classification
+    - Path: ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/tasks.md
       Note: Concrete execution checklist for the ticket.
 ExternalSources: []
-Summary: "Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints."
+Summary: Detailed implementation diary for the Phase 6 cmd/web-chat port onto evtstream, including doc updates, code changes, failures, tests, browser validation, and commit checkpoints.
 LastUpdated: 2026-04-20T18:42:00-04:00
-WhatFor: "Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work."
-WhenToUse: "When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups."
+WhatFor: Record the implementation journey for the Phase 6 cutover in enough detail that another contributor can review, continue, and validate the work.
+WhenToUse: When implementing or reviewing Phase 6 work and needing an exact step-by-step narrative with commands, failures, and follow-ups.
 ---
+
 
 # Diary
 
@@ -1301,3 +1304,124 @@ Then open `http://127.0.0.1:18113/#phase6`, point it at a running canonical `cmd
   - `pinocchio/cmd/evtstream-systemlab/static/index.html`
 - Artifact captured:
   - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/10-systemlab-phase-6-run.json`
+
+## Step 12: Write the final cutover recommendation and classify the remaining legacy cleanup
+
+By this point, the migration had already produced enough evidence to answer the real review question: should the canonical `evtstream` path now be treated as the accepted product path for `cmd/web-chat`? I used this step to write that answer down explicitly and to separate true blockers from ordinary cleanup. The result is a short decision note that says the cutover should be accepted, the legacy route family should stay removed, and the remaining `pkg/webchat`-era traces should now be treated as deletion/defer/archive choices rather than migration uncertainty.
+
+This step intentionally did not change runtime code. It changed the clarity of the ticket. That matters because a migration can be technically complete and still feel unresolved if nobody writes the final acceptance memo. The new note is meant to close that gap.
+
+### Prompt Context
+
+**User prompt (verbatim):** "go ahead with 2"
+
+**Assistant interpretation:** Write the final Phase 6 cutover recommendation and legacy deletion plan, based on the code and evidence that already exist.
+
+**Inferred user intent:** Turn the accumulated migration evidence into a concrete acceptance call and a practical cleanup order.
+
+**Commit (code):** N/A — documentation analysis step only
+
+### What I did
+- Added:
+  - `reference/11-final-cutover-recommendation-and-legacy-removal-plan.md`
+- Updated:
+  - `tasks.md`
+  - `index.md`
+  - `changelog.md`
+  - this diary
+- Inspected the remaining `pkg/webchat` traces in `cmd/web-chat` with:
+
+```bash
+cd pinocchio && rg -n 'pkg/webchat|github.com/go-go-golems/pinocchio/pkg/webchat' cmd/web-chat -g'*.go' -g'!*_test.go'
+```
+
+Observed non-test matches:
+
+```text
+cmd/web-chat/profile_policy.go:11:webhttp "github.com/go-go-golems/pinocchio/pkg/webchat/http"
+cmd/web-chat/thinkingmode/backend.go:11:webchat "github.com/go-go-golems/pinocchio/pkg/webchat"
+```
+
+- Confirmed the broader test/historical-harness matches with:
+
+```bash
+cd pinocchio && rg -n 'pkg/webchat|github.com/go-go-golems/pinocchio/pkg/webchat' cmd/web-chat -g'*.go'
+```
+
+which additionally showed:
+
+```text
+cmd/web-chat/migration_comparison_test.go
+cmd/web-chat/thinkingmode/backend_test.go
+```
+
+- Re-ran:
+
+```bash
+cd le-chat && docmgr doctor --ticket EVT-STREAM-010 --stale-after 30
+```
+
+### Why
+- The ticket already had route evidence, transcript evidence, real-provider evidence, and Systemlab inspection evidence. What it lacked was an explicit acceptance note tying them together.
+- Reviewers should not have to infer whether the remaining legacy traces are blockers or just cleanup.
+
+### What worked
+- The remaining legacy traces were small and classifiable.
+- The cutover recommendation was easy to support once the evidence was gathered into one place.
+- `docmgr doctor` passed after the updates.
+
+### What didn't work
+- Re-running ticket-scoped validation still surfaced the already-known duplicate-workspace problem for `EVT-STREAM-010`. Exact command:
+
+```bash
+cd le-chat && docmgr doctor --ticket EVT-STREAM-010 --stale-after 30
+```
+
+Observed findings:
+
+```text
+[warning] Unknown vocabulary value for Topics
+.../EVT-STREAM-010--systemlab-textbook-rewrite-interactive-phase-pages-with-sidepanes-and-reusable-widgets/index.md
+
+[error] YAML/frontmatter syntax error
+.../EVT-STREAM-010--systemlab-textbook-rewrite-interactive-phase-pages-with-sidepanes-and-reusable-widgets/diary.md
+```
+
+The actual Phase 6 ticket contents are still fine; the warning/error comes from the separate duplicate `EVT-STREAM-010` workspace that was already known to interfere with ticket-scoped docmgr operations.
+
+### What I learned
+- The most valuable final migration doc is a decision memo, not another architecture document.
+- The cleanup becomes much easier to reason about once the remaining legacy traces are split into: live runtime path, main-package compatibility shim, test-only historical harness, and dead/tutorial island.
+
+### What was tricky to build
+- The trickiest part was being precise about impact. For example, `profile_policy.go` still drags a `pkg/webchat/http` dependency into the `cmd/web-chat` main package build graph even though the live canonical request path no longer uses it. That makes it a good next deletion target, but not a valid reason to delay accepting the cutover itself.
+
+### What warrants a second pair of eyes
+- The recommended cleanup order in `reference/11-final-cutover-recommendation-and-legacy-removal-plan.md`, especially:
+  - delete `profile_policy.go` next,
+  - keep `migration_comparison_test.go` only for a short stabilization window,
+  - defer the `thinkingmode` deletion decision unless someone still wants it as a tutorial/example island.
+
+### What should be done in the future
+- The most obvious next cleanup slice is deleting `cmd/web-chat/profile_policy.go` after updating the migration comparison harness so it no longer depends on the legacy wrapper.
+
+### Code review instructions
+- Read in this order:
+  1. `reference/11-final-cutover-recommendation-and-legacy-removal-plan.md`
+  2. `reference/07-legacy-vs-canonical-flow-comparison.md`
+  3. `tasks.md`
+  4. `index.md`
+- Validate with:
+
+```bash
+cd le-chat && docmgr doctor --ticket EVT-STREAM-010 --stale-after 30
+```
+
+### Technical details
+- New doc added:
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/11-final-cutover-recommendation-and-legacy-removal-plan.md`
+- Files updated in this step:
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/tasks.md`
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/index.md`
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/changelog.md`
+  - `le-chat/ttmp/2026/04/20/EVT-STREAM-010--phase-6-webchat-migration-and-compatibility-regression-lab/reference/01-investigation-diary.md`

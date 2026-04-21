@@ -48,10 +48,13 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 - **`reference/08-runtime-wired-user-message-snapshot.json`** — canonical snapshot captured after wiring runtime-resolved inference and user-message projection; on this machine the assistant stops with `no API key for openai`, but the artifact shows both user and assistant entities flowing through the new stack.
 - **`reference/09-real-provider-backed-session-snapshot.json`** — successful canonical snapshot captured from a real provider-backed `gpt-5-nano-low` run using the normal pinocchio config/profile stack; it shows both user and assistant entities and a finished non-echo assistant response.
 - **`reference/10-systemlab-phase-6-run.json`** — machine-readable result from the new Systemlab Phase 6 migration/regression console probing a live canonical `cmd/web-chat` server and verifying canonical routes, legacy-route removal, user+assistant snapshot contents, and non-echo assistant output.
+- **`reference/11-final-cutover-recommendation-and-legacy-removal-plan.md`** — final acceptance note for the Phase 6 cutover, including the current readiness call and a concrete plan for deleting or deferring the remaining `pkg/webchat`-era artifacts.
 
 ## Status
 
 Current status: **active**
+
+The cutover itself is now recommended for acceptance; the remaining work in this ticket is mostly documentation hygiene and optional follow-up cleanup of residual legacy artifacts.
 
 ## Tasks
 
