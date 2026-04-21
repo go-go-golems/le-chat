@@ -36,6 +36,7 @@ The motivating example is `agentmode` in `cmd/web-chat`, but the deeper purpose 
 ## Key Links
 
 - Design guide: [design-doc/01-intern-guide-to-streaming-custom-events-progressive-widgets-and-authoritative-commit-in-evtstream-chat-apps.md](./design-doc/01-intern-guide-to-streaming-custom-events-progressive-widgets-and-authoritative-commit-in-evtstream-chat-apps.md)
+- Contributor playbook: [playbooks/01-contributor-playbook-adding-preview-and-committed-custom-chat-events.md](./playbooks/01-contributor-playbook-adding-preview-and-committed-custom-chat-events.md)
 - Diary: [reference/01-diary.md](./reference/01-diary.md)
 - Tasks: [tasks.md](./tasks.md)
 - Changelog: [changelog.md](./changelog.md)
@@ -52,7 +53,7 @@ Completed in this documentation phase:
 - diary recorded,
 - validation and reMarkable delivery completed.
 
-Remaining work is implementation and follow-up playbook extraction.
+Remaining work is mostly follow-up hardening and any later extraction/reuse work; the implementation slice and short contributor playbook now exist.
 
 ## Topics
 

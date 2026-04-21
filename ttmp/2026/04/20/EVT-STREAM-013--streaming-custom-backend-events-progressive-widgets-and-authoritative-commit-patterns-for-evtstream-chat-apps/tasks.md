@@ -23,7 +23,7 @@
 - [x] Update `pinocchio/cmd/web-chat/canonical_runtime_resolver.go` to stop constructing a chat-layer runtime wrapper and instead return the composed runtime directly.
 - [x] Delete or fully retire `pinocchio/cmd/web-chat/agentmode_sink_wrapper.go` and its direct test coverage.
 - [x] Run focused cleanup validation for the new runtime composition story (`go test ./pkg/inference/runtime ./pkg/evtstream/apps/chat ./cmd/web-chat/app ./cmd/web-chat/... -count=1` and `go test ./pkg/webchat/... -count=1`).
-- [ ] Remove legacy `ComposedRuntime.Sink` entirely once `pkg/webchat` no longer depends on a concrete sink field.
+- [x] Remove legacy `ComposedRuntime.Sink` entirely once `pkg/webchat` no longer depends on a concrete sink field.
 
 ### Phase 1 — Progressive streaming parser
 
@@ -49,5 +49,5 @@
 
 ### Phase 4 — Playbook extraction
 
-- [ ] Extract a shorter contributor playbook from the implementation once the feature lands.
-- [ ] Relate the final implementation artifacts back to this ticket so the long-form guide remains the deep reference.
+- [x] Extract a shorter contributor playbook from the implementation once the feature lands.
+- [x] Relate the final implementation artifacts back to this ticket so the long-form guide remains the deep reference.

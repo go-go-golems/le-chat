@@ -28,21 +28,28 @@ RelatedFiles:
     - Path: ../../../../../../../pinocchio/pkg/evtstream/hub.go
       Note: Core command->projection->hydration pipeline and projection ordering
     - Path: ../../../../../../../pinocchio/pkg/inference/runtime/composer.go
-      Note: ComposedRuntime contract that should own sink decoration after cleanup
+      Note: |-
+        ComposedRuntime contract that should own sink decoration after cleanup
+        Legacy Sink field removed after cleanup; WrapSink is now the only runtime sink contract
     - Path: ../../../../../../../pinocchio/pkg/middlewares/agentmode/middleware.go
       Note: Authoritative final parse and agent mode switch event emission
     - Path: ../../../../../../../pinocchio/pkg/middlewares/agentmode/preview_event.go
       Note: Transient preview event type emitted during progressive structured parsing
     - Path: ../../../../../../../pinocchio/pkg/middlewares/agentmode/structured_extractor.go
       Note: Streaming extractor hook that needs progressive preview support
+    - Path: ../../../../../../../pinocchio/pkg/webchat/conversation.go
+      Note: Legacy webchat cleanup completed by moving concrete sink assembly into app-level code
     - Path: ../../../../../../../pinocchio/pkg/webchat/router.go
-      Note: Original webchat example of wrapping sink behavior during runtime assembly
+      Note: |-
+        Original webchat example of wrapping sink behavior during runtime assembly
+        Legacy router applies runtime and router sink wrapping via a dedicated sink builder
 ExternalSources: []
 Summary: Detailed intern-facing design and implementation guide for adding progressive streaming custom events and authoritative committed custom events to evtstream-backed chat apps, using agentmode in cmd/web-chat as the exemplar.
 LastUpdated: 2026-04-20T20:23:32.396132048-04:00
 WhatFor: Orient new contributors on how commands, backend events, projections, hydration, websocket fanout, runtime sink wrappers, agentmode middleware, and frontend entity rendering fit together when adding custom chat events.
 WhenToUse: Use when implementing agentmode progressive previews, designing custom backend events for evtstream chat apps, or teaching engineers how to add new projected frontend widgets on top of pinocchio and evtstream.
 ---
+
 
 
 

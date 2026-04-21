@@ -11,6 +11,8 @@
 - Implemented progressive preview and committed agentmode event flow in `pinocchio` (`c59e33812b7a3a5b085bf7a2d52d2a322246443c`): the structured extractor now emits preview events, canonical chat translates preview/commit events, committed state projects to an `AgentMode` entity, and the frontend renders preview and committed cards.
 - Added focused frontend mapping tests and completed real browser validation with `gpt-5-nano-low` in `pinocchio` (`3bb714743078085fb76759f2bddb1c42b41fa40a`).
 - Added an additional extractor test covering incomplete intermediate YAML that later yields a preview snapshot in `pinocchio` (`faacfc6aa10ebaf3fec10ba9a5272e5e19cb1336`).
+- Removed the last legacy `ComposedRuntime.Sink` field in `pinocchio` (`ef8ccf8edb35bdb9cc51d214ec8c8f4d028e6a0d`): legacy `pkg/webchat` now assembles its concrete sink through an explicit sink-builder path while runtime composition owns only sink decoration via `WrapSink`.
+- Extracted a short contributor playbook in `playbooks/01-contributor-playbook-adding-preview-and-committed-custom-chat-events.md` so future contributors have a concise execution checklist in addition to the long-form guide.
 
 ## 2026-04-20
 
