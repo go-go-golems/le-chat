@@ -33,6 +33,7 @@
 - [x] Preserve snapshot rendering for `ChatMessage` entities with `role: thinking`
 - [x] Add/update frontend tests for reasoning live-event mapping and no-placeholder behavior
 - [x] Keep the timeline auto-following incremental streaming updates instead of lagging behind long responses
+- [x] Respect manual user scroll detachment so auto-follow pauses until the user returns near bottom or clicks "Jump to latest"
 
 ### Phase 3 — validation and ticket closeout
 

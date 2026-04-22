@@ -44,7 +44,7 @@ The core finding is that Geppetto already emits reasoning-related events, but th
 
 Current status: **active**
 
-This ticket is now implemented for the first visible-reasoning slice. The canonical web-chat path now persists and renders `thinking` messages, delays empty assistant/thinking placeholders until real bytes arrive, and auto-follows long streaming responses in the UI. The only explicitly deferred item from the original planning list is whether to add separate `reasoning_tokens` UI treatment later.
+This ticket is now implemented for the first visible-reasoning slice. The canonical web-chat path now persists and renders `thinking` messages, delays empty assistant/thinking placeholders until real bytes arrive, auto-follows long streaming responses, and respects manual scroll detachment until the user returns near bottom or clicks "Jump to latest". The only explicitly deferred item from the original planning list is whether to add separate `reasoning_tokens` UI treatment later.
 
 ## Topics
 

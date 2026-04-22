@@ -662,3 +662,95 @@ The refinement was to keep the basic layout-time scroll pinning, but also observ
   - direct scroll pinning on the main scroll container
   - `MutationObserver` attached to the timeline subtree
   - bottom follow now reacts to text mutation, not only coarse message-level change
+
+## Step 7: Add manual scroll detachment and a “Jump to latest” reattach control
+
+Once the auto-follow logic was stronger, the next UX constraint was the equally important inverse rule: if the user scrolls up intentionally, the app must stop dragging them back to the bottom. I implemented that as a small follow/detached state machine inside the chat widget rather than as one-off conditionals. That keeps the behavior understandable and makes the rules explicit: follow while attached, detach on meaningful manual upward scroll, reattach when the user returns near the bottom or explicitly clicks the button.
+
+The resulting code is small but conceptually cleaner than the earlier unconditional auto-scroll patches. It also gives the UI the beginnings of a standard chat/log-viewer interaction model rather than a “just always scroll” heuristic.
+
+### Prompt Context
+
+**User prompt (verbatim):** "ok, go ahead."
+
+**Assistant interpretation:** Implement the proposed sticky-follow state machine so auto-scroll pauses when the user manually scrolls away from the bottom and resumes only when they intentionally reattach.
+
+**Inferred user intent:** The user wants the chat to behave like a polished streaming viewer: helpful live follow at the tail, but no forced scrolling while they are reading earlier content.
+
+**Commit (code):** 69075a32b17b9f0a1ac6ec181524c225c6316d4d — "feat(web-chat): pause auto-follow on manual scroll"
+
+### What I did
+- Updated:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/styles/webchat.css`
+- Added a small `ScrollMode` state machine with:
+  - `following`
+  - `detached`
+- Added bottom-distance thresholds:
+  - attach at `24px`
+  - detach at `48px`
+- Added a programmatic-scroll guard so our own `scrollToBottom(...)` calls do not get mistaken for user intent.
+- Hooked the main scroll container’s `onScroll` event to transition between follow and detached states.
+- Kept the existing follow-on-render / follow-on-mutation behavior, but only while in `following` mode.
+- Added a sticky `Jump to latest` control shown only while detached.
+- Revalidated with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  cd pinocchio && GOWORK=off go test ./cmd/web-chat/... -count=1
+  ```
+
+### Why
+- Auto-follow without a user-intent override is only half a solution. It helps at the live tail but becomes hostile when the user tries to read earlier content.
+- A tiny explicit state machine is easier to reason about than scattering “if near bottom then scroll” checks through multiple effects.
+
+### What worked
+- The implementation fit entirely in the existing frontend chat shell; no backend changes were needed.
+- The model is simple and familiar:
+  - follow by default,
+  - detach on manual upward scroll,
+  - reattach near bottom or via button.
+- Frontend checks and focused Go tests still passed after the change.
+
+### What didn't work
+- N/A for this slice after implementation. The main issue here was a UX gap rather than a compiler/test failure.
+
+### What I learned
+- The right abstraction for scroll behavior here is not “auto-scroll yes/no,” but “what is the user’s current intent?” A small state machine makes that intent explicit and prevents the UI from fighting the user.
+
+### What was tricky to build
+- The subtle part was separating user-driven scrolls from programmatic ones. Without that guard, our own scroll-to-bottom call could immediately feed back through the scroll handler and flip the state machine incorrectly.
+- I handled that with a short-lived `isProgrammaticScrollRef` guard around `scrollToBottom(...)`.
+
+### What warrants a second pair of eyes
+- Whether the current thresholds (`24px` attach, `48px` detach) feel right in practice or should be tuned.
+- Whether a future unread/new-activity badge should appear on the `Jump to latest` button while detached.
+- Whether the mutation-observer follow path should eventually be throttled if extremely long/active streams make it too chatty.
+
+### What should be done in the future
+- Optionally add unread/new-activity counting while detached.
+- Optionally add a tiny frontend interaction test around detach/reattach behavior if we later introduce a UI testing harness for `ChatWidget`.
+
+### Code review instructions
+- Review:
+  1. `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+  2. `pinocchio/cmd/web-chat/web/src/webchat/styles/webchat.css`
+- Validate with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  cd pinocchio && GOWORK=off go test ./cmd/web-chat/... -count=1
+  ```
+- Then manually confirm:
+  1. streaming follows while you stay at the tail,
+  2. scrolling upward detaches follow mode,
+  3. the `Jump to latest` button appears,
+  4. clicking it reattaches and returns to the bottom.
+
+### Technical details
+- New frontend state concept:
+  - `type ScrollMode = 'following' | 'detached'`
+- Thresholds used:
+  - `ATTACH_THRESHOLD_PX = 24`
+  - `DETACH_THRESHOLD_PX = 48`
+- Files changed in this step:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/styles/webchat.css`
