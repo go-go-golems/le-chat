@@ -754,3 +754,86 @@ The resulting code is small but conceptually cleaner than the earlier unconditio
 - Files changed in this step:
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/styles/webchat.css`
+
+## Step 8: Extract the sticky scroll behavior into a reusable hook
+
+Once the scroll behavior had grown into a real follow/detach state machine, it no longer belonged inline inside `ChatWidget.tsx`. The chat widget was already responsible for session wiring, profile switching, composer behavior, error presentation, and renderer selection; keeping the entire scroll policy there made the file harder to reason about than it needed to be. I extracted that behavior into a dedicated hook so the UI component now consumes the policy rather than defining it.
+
+This was intentionally a refactor slice, not a behavior-change slice. The goal was to keep the sticky-follow semantics intact while packaging them behind a cleaner API boundary: refs, mode, handlers, and a `jumpToLatest()` action.
+
+### Prompt Context
+
+**User prompt (verbatim):** "ok, do it"
+
+**Assistant interpretation:** Extract the packaged scroll-follow functionality into a dedicated React hook and wire `ChatWidget.tsx` to consume it.
+
+**Inferred user intent:** The user wants the scrolling policy to be modular and reusable instead of continuing to accrete as inline widget code.
+
+**Commit (code):** 887215fb9c5669058b87806c157f6c552b0de040 — "refactor(web-chat): extract sticky scroll follow hook"
+
+### What I did
+- Added a new hook file:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/hooks/useStickyScrollFollow.ts`
+- Moved the scroll-follow state machine into that hook, including:
+  - `following` / `detached` mode
+  - bottom-distance threshold logic
+  - programmatic-scroll guard
+  - wheel-intent detach handling
+  - render/mutation-driven follow behavior
+  - `jumpToLatest()`
+- Simplified `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx` so it now just consumes the hook outputs.
+- Revalidated with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  cd pinocchio && GOWORK=off go test ./cmd/web-chat/... -count=1
+  ```
+
+### Why
+- The scroll behavior had become rich enough to deserve its own unit of abstraction.
+- Extracting it makes `ChatWidget.tsx` easier to read and makes future scroll-policy changes safer.
+- The hook boundary also gives us a natural place for future refinement, like unread counts while detached or a pause/resume follow API.
+
+### What worked
+- The extraction stayed tightly scoped to the frontend chat shell.
+- The new hook API is small and practical:
+  - container ref
+  - tail ref
+  - mode
+  - handlers
+  - `jumpToLatest`
+- Frontend checks and focused Go tests continued to pass after the refactor.
+
+### What didn't work
+- Biome still reports non-failing exhaustive-deps warnings in the hook file for the reset/content-version effects. They do not fail `npm run check`, but they are worth noting if we later want to make the hook even more lint-silent.
+
+### What I learned
+- The scroll behavior is much easier to discuss as a hook than as a block of inline component effects. The extraction clarified that the real API is “sticky follow with override,” not “some effects in ChatWidget.”
+
+### What was tricky to build
+- The main constraint was preserving behavior while changing structure. I deliberately avoided mixing the extraction with further semantic tweaks, because that would make regressions harder to diagnose.
+- The hook also had to keep a DOM-facing shape that fit the existing widget markup: one scroll container ref and one tail/timeline anchor ref.
+
+### What warrants a second pair of eyes
+- Whether the current `contentVersion` input is the right long-term trigger shape for the hook, or whether future UI refinements should pass a more explicit content-change token.
+- Whether we want a future follow-up to silence the remaining non-failing Biome exhaustive-deps warnings in the hook.
+
+### What should be done in the future
+- If we add unread/new-activity counts while detached, put that inside the hook rather than back into `ChatWidget.tsx`.
+- If another streaming/timeline UI appears in the repo, consider reusing this hook directly.
+
+### Code review instructions
+- Review in this order:
+  1. `pinocchio/cmd/web-chat/web/src/webchat/hooks/useStickyScrollFollow.ts`
+  2. `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+- Validate with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  cd pinocchio && GOWORK=off go test ./cmd/web-chat/... -count=1
+  ```
+
+### Technical details
+- New hook path:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/hooks/useStickyScrollFollow.ts`
+- Files changed in this step:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/hooks/useStickyScrollFollow.ts`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
