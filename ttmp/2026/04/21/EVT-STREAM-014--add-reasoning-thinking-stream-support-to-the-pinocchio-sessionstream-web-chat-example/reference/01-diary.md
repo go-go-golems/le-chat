@@ -837,3 +837,41 @@ This was intentionally a refactor slice, not a behavior-change slice. The goal w
 - Files changed in this step:
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/hooks/useStickyScrollFollow.ts`
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+
+## Step 9: Make the hook Biome-lint quiet
+
+After the extraction, `npm run check` was already passing, but Biome still emitted two non-failing exhaustive-deps warnings from the new hook. Since the user explicitly asked for a lint-quiet pass, I cleaned those up instead of leaving them as known noise.
+
+### Prompt Context
+
+**User prompt (verbatim):** "do a lint-quiet pass on biome"
+
+**Assistant interpretation:** Remove the remaining Biome warnings from `useStickyScrollFollow.ts` without changing the hook's behavior.
+
+**Inferred user intent:** The user wants the new hook to be clean under the existing frontend lint workflow, not just “passing with warnings.”
+
+### What I did
+- Updated `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/hooks/useStickyScrollFollow.ts`.
+- Reworked reset handling so the effect now compares `resetKey` against a previous-value ref before calling `setMode('following')`.
+- Reworked content-change follow behavior so the effect now compares `contentVersion` against a previous-value ref before scrolling.
+- Removed the unnecessary `contentVersion` dependency from the mutation-observer effect.
+- Revalidated with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  ```
+
+### Why
+- Passing with warnings is still friction for future work; people stop trusting lint output when avoidable warnings remain.
+- The explicit previous-value comparisons also make the intended semantics clearer: these effects are reacting to value transitions, not merely existing because a dependency array changed.
+
+### What worked
+- Biome warnings disappeared completely.
+- The frontend still builds normally after the lint cleanup.
+- The hook behavior remained structurally the same; this was a semantics-preserving cleanup rather than a UX change.
+
+### What didn't work
+- Nothing failed in this slice.
+
+### Technical details
+- Files changed in this step:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/hooks/useStickyScrollFollow.ts`

@@ -15,6 +15,7 @@
 - Refined the auto-follow behavior after additional user feedback that it was still reacting more to whole-message changes than text growth: `ChatWidget.tsx` now also watches live DOM text mutations in the timeline subtree and re-pins the scroll container to the bottom while streaming (code commit `8a51780bae74b5b9f30c1f4b0a2379763d0d88e8`).
 - Added manual scroll-intent handling to the chat UI: `ChatWidget.tsx` now uses a small follow/detached state machine with bottom-distance thresholds, ignores programmatic scroll events, pauses auto-follow when the user scrolls away from the tail, and exposes a sticky "Jump to latest" control that reattaches follow mode (code commit `69075a32b17b9f0a1ac6ec181524c225c6316d4d`).
 - Refactored the scroll-follow behavior into a reusable frontend hook at `cmd/web-chat/web/src/webchat/hooks/useStickyScrollFollow.ts`, so `ChatWidget.tsx` now consumes a packaged sticky-follow state machine instead of carrying the logic inline (code commit `887215fb9c5669058b87806c157f6c552b0de040`).
+- Quieted the new sticky-scroll hook under Biome by removing the remaining exhaustive-deps warnings: reset-key and content-version change detection now use explicit previous-value refs, and the mutation-observer effect no longer carries an unnecessary `contentVersion` dependency (code commit `2d3c25a53668bf38f461d10b01d1210d97407c3a`).
 
 ## 2026-04-21
 
