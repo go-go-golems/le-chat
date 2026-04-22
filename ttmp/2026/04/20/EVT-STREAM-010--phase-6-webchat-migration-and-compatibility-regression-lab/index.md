@@ -54,7 +54,7 @@ Port the real `cmd/web-chat` application onto `evtstream`, remove `pkg/webchat` 
 
 Current status: **active**
 
-The cutover itself is now recommended for acceptance; the remaining work in this ticket is mostly documentation hygiene and optional follow-up cleanup of residual legacy artifacts.
+The cutover itself is now recommended for acceptance, and the old `pinocchio/pkg/webchat` package has now been deleted entirely. The remaining work in this ticket is historical-ticket hygiene rather than any product-path cleanup.
 
 ## Tasks
 

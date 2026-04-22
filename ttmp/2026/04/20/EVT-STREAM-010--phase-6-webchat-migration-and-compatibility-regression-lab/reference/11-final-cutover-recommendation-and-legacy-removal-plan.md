@@ -37,7 +37,7 @@ The short version is:
 
 > **Accept the cutover. Keep the canonical `evtstream` path as the only live `cmd/web-chat` product path. Do not reintroduce the legacy `/chat`, `/ws?conv_id=...`, or `/api/timeline` route family.**
 
-The migration has now crossed the threshold from “architecturally plausible” to “operationally acceptable.” The canonical path is live, browser-validated, provider-validated, transcript-backed, and inspected through the Systemlab Phase 6 console. The remaining work is no longer “finish the cutover.” The remaining work is cleanup: remove a few residual legacy compatibility/testing artifacts and decide how long to keep `pkg/webchat` around as a historical donor/reference package.
+The migration has now crossed the threshold from “architecturally plausible” to “operationally acceptable.” The canonical path is live, browser-validated, provider-validated, transcript-backed, and inspected through the Systemlab Phase 6 console. The remaining work is no longer “finish the cutover.” The remaining work is historical-ticket hygiene: the live app is already cut over, and the old `pinocchio/pkg/webchat` package has now been deleted entirely.
 
 ## Recommendation
 
@@ -129,7 +129,7 @@ These legacy details should **not** be restored merely for compatibility nostalg
 
 The important question is no longer “is `pkg/webchat` still around somewhere in the repo?” The important question is “what is still left in the `cmd/web-chat` area, and does it affect the live cutover?”
 
-As of the current state, the remaining `pkg/webchat`-era traces inside `cmd/web-chat` have now been removed. The earlier categories below are retained mainly as historical bookkeeping so reviewers can see what was cleaned up and what remains only at the broader repository level.
+As of the current state, the remaining `pkg/webchat`-era traces inside `cmd/web-chat` have now been removed, and the broader legacy package itself has also been deleted. The earlier categories below are retained mainly as historical bookkeeping so reviewers can see what was cleaned up.
 
 ### Category A — live runtime path
 
@@ -229,14 +229,16 @@ What happened:
 Target:
 - `pinocchio/pkg/webchat/*`
 
-This should be a later cleanup, not part of the acceptance call for Phase 6.
+Status:
+- **completed**
 
-Why later:
-- `pkg/webchat` is still useful as a donor/reference/history package,
-- some tests and tutorial artifacts still point at it,
-- the repo now benefits more from stable canonical behavior than from rushing a giant delete.
+What happened:
+1. the legacy `pinocchio/pkg/webchat` package was deleted entirely,
+2. the remaining live documentation pages under `pinocchio/pkg/doc` that still taught the deleted package API were removed,
+3. the surviving tutorial/reference pages that still mentioned `pkg/webchat` were updated to point at the post-sessionstream `cmd/web-chat` / `pkg/chatapp` architecture,
+4. focused validation passed on the live `cmd/web-chat`, `pkg/chatapp`, and help/doc surfaces.
 
-My recommendation is to treat this as a **separate cleanup ticket or later extraction-era cleanup**, not as something that must happen before we declare the Phase 6 cutover successful.
+This means the old package is no longer merely severed from the live runtime path; it is gone from the repo’s live code and live doc surface.
 
 ## Risk assessment
 
@@ -251,7 +253,6 @@ My recommendation is to treat this as a **separate cleanup ticket or later extra
 ### Risks that remain but do not block acceptance
 
 - duplicate EVT-STREAM-010 ticket workspaces still make some `docmgr` ticket-scoped commands ambiguous.
-- broader repository-level `pkg/webchat` retirement is still a separate follow-up outside the now-clean `cmd/web-chat` tree.
 
 These are all real cleanup items, but none of them justify reopening the route/runtime cutover decision.
 
@@ -285,5 +286,5 @@ then the answer is:
 
 Recommended next actions after accepting this cutover note:
 
-1. leave any full `pkg/webchat` package retirement to a separate cleanup step rather than bundling it into the already-successful cutover.
-2. optionally trim any non-product historical docs/tests elsewhere in the repo that still talk about the removed legacy path.
+1. keep any further cleanup scoped to historical archive material and duplicate ticket hygiene rather than product-path code.
+2. optionally trim non-product historical docs/tests elsewhere in the repo that still talk about the removed legacy path.

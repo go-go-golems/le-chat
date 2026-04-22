@@ -1616,3 +1616,105 @@ cd pinocchio/cmd/web-chat/web && npm run check
   - `pinocchio/cmd/web-chat/web/src/debug-ui/ui/presentation/timeline.ts`
   - `pinocchio/cmd/web-chat/web/src/debug-ui/ui/presentation/presentation.test.ts`
   - `pinocchio/cmd/web-chat/web/src/debug-ui/api/debugApi.ts`
+
+## Step 15: Delete the legacy `pkg/webchat` package entirely
+
+The earlier slices had already removed `pkg/webchat` from the live product path, but the package still existed in-tree as a large legacy island. This step finished the cleanup all the way: I deleted `pinocchio/pkg/webchat` itself and removed the remaining live documentation pages that still taught that deleted API surface. That changes the repo state from “the product no longer uses the package” to “the package is gone.”
+
+I treated this as a focused cleanup slice rather than a new migration slice. The canonical `cmd/web-chat` path, `pkg/chatapp`, and the external `sessionstream` substrate were already the accepted architecture. The work here was to make the repository match that decision instead of keeping a dead donor package around indefinitely.
+
+### Prompt Context
+
+**User prompt (verbatim):** "Remove pkg/webchat entirely."
+
+**Assistant interpretation:** Delete the old legacy `pinocchio/pkg/webchat` package from the repository and clean the remaining live docs/build references that still point at it.
+
+**Inferred user intent:** Finish the cleanup hard-cut so the repo no longer carries the removed legacy webchat package as a live code or documentation surface.
+
+**Commit (code):** `0d3f639e2d26f0d6972f43cf69d3a42cb2ad79a8` — `refactor(web-chat): delete legacy pkg/webchat package`
+
+### What I did
+- Deleted the entire legacy package tree:
+  - `pinocchio/pkg/webchat/*`
+- Deleted the remaining live package-oriented docs that were built around the removed `pkg/webchat` API surface, including:
+  - `pinocchio/pkg/doc/topics/webchat-*.md` entries that still described the deleted package constructors/handlers/services
+  - `pinocchio/pkg/doc/tutorials/03-thirdparty-webchat-playbook.md`
+  - `pinocchio/pkg/doc/tutorials/05-building-standalone-webchat-ui.md`
+  - `pinocchio/pkg/doc/topics/14-js-api-user-guide.md`
+- Updated the surviving docs that still needed to mention the current architecture:
+  - `pinocchio/pkg/doc/topics/runtime-symbol-migration-playbook.md`
+  - `pinocchio/pkg/doc/tutorials/04-intern-app-owned-middleware-events-timeline-widgets.md`
+- Revalidated with:
+
+```bash
+cd pinocchio && GOWORK=off go test ./cmd/web-chat/... ./pkg/chatapp ./pkg/doc ./cmd/pinocchio/... -count=1
+cd pinocchio && go run ./cmd/pinocchio help building-sessionstream-react-chat-apps
+cd pinocchio && test ! -e pkg/webchat && echo 'pkg/webchat removed'
+cd pinocchio && rg -n "pkg/webchat|github.com/go-go-golems/pinocchio/pkg/webchat|pkg/webchat/http" cmd pkg .github Makefile go.mod -g'*.go' -g'*.md' -g'Makefile' -g'*.sh' -g'*.yaml' -g'*.yml' --glob '!ttmp/**'
+```
+
+### Why
+- The user explicitly asked for the hard cleanup end-state.
+- Keeping the old package around after the sessionstream + `pkg/chatapp` cutover only preserved dead code and stale docs.
+- Deleting the package makes the repo’s live surface area match the architecture we already accepted.
+
+### What worked
+- The package deleted cleanly because all live runtime consumers had already been moved off it.
+- Focused Go tests and the Glazed help surface still passed after the delete.
+- The live repo no longer has non-archive references to `pkg/webchat`.
+
+### What didn't work
+- While searching the EVT-STREAM-010 note for backtick-quoted `pkg/webchat` text, I briefly hit the same shell footgun seen earlier:
+
+```bash
+cd le-chat && rg -n "keep `pkg/webchat`|broader repository|pkg/webchat package|remaining legacy" ...
+```
+
+which produced:
+
+```text
+/bin/bash: line 1: pkg/webchat: No such file or directory
+```
+
+because the unescaped backticks triggered command substitution. Re-running the search without that quoting mistake was enough.
+
+### What I learned
+- Once a product-path migration is genuinely complete, deleting the legacy package is usually easier than expected; the real work is mostly doc cleanup and confidence checks.
+- Removing stale docs at the same time matters, otherwise the repo keeps teaching an API that no longer exists.
+
+### What was tricky to build
+- The subtle part was deciding what to do with the old live docs. Some pages were so tightly coupled to the deleted `pkg/webchat` API surface that patching them would have left misleading examples, so deletion was cleaner than partial rewrites.
+- I also had to be careful not to stage the unrelated untracked tutorial file `pinocchio/pkg/doc/tutorials/09-building-sessionstream-react-chat-apps.md` while committing the cleanup.
+
+### What warrants a second pair of eyes
+- Review the doc deletions to confirm we removed only genuinely obsolete package-oriented pages and kept the still-useful sessionstream/current-app material.
+- Review the surviving tutorial update (`tutorials/04-...`) to make sure its architecture language now matches `sessionstream` + `pkg/chatapp` + app-owned feature composition.
+
+### What should be done in the future
+- Optionally trim historical archive material elsewhere in the repo that still mentions the removed package if we want the broader repository history to read cleaner.
+- Optionally add fresh replacement help pages for the current `cmd/web-chat` API surface if we decide the deleted legacy pages should be replaced one-for-one rather than retired.
+
+### Code review instructions
+- Review in this order:
+  1. deleted `pinocchio/pkg/webchat/*`
+  2. deleted `pinocchio/pkg/doc/topics/webchat-*.md` and related stale tutorials
+  3. `pinocchio/pkg/doc/topics/runtime-symbol-migration-playbook.md`
+  4. `pinocchio/pkg/doc/tutorials/04-intern-app-owned-middleware-events-timeline-widgets.md`
+- Validate with:
+
+```bash
+cd pinocchio && GOWORK=off go test ./cmd/web-chat/... ./pkg/chatapp ./pkg/doc ./cmd/pinocchio/... -count=1
+cd pinocchio && go run ./cmd/pinocchio help building-sessionstream-react-chat-apps
+cd pinocchio && test ! -e pkg/webchat && echo 'pkg/webchat removed'
+cd pinocchio && rg -n "pkg/webchat|github.com/go-go-golems/pinocchio/pkg/webchat|pkg/webchat/http" cmd pkg .github Makefile go.mod -g'*.go' -g'*.md' -g'Makefile' -g'*.sh' -g'*.yaml' -g'*.yml' --glob '!ttmp/**'
+```
+
+### Technical details
+- Files changed in this step:
+  - `pinocchio/pkg/webchat/*` (deleted)
+  - `pinocchio/pkg/doc/topics/14-js-api-user-guide.md` (deleted)
+  - `pinocchio/pkg/doc/topics/webchat-*.md` (many deleted)
+  - `pinocchio/pkg/doc/tutorials/03-thirdparty-webchat-playbook.md` (deleted)
+  - `pinocchio/pkg/doc/tutorials/05-building-standalone-webchat-ui.md` (deleted)
+  - `pinocchio/pkg/doc/topics/runtime-symbol-migration-playbook.md`
+  - `pinocchio/pkg/doc/tutorials/04-intern-app-owned-middleware-events-timeline-widgets.md`
