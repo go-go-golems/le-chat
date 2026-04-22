@@ -29,13 +29,14 @@
 
 ### Phase 2 — frontend websocket consumption and rendering
 
-- [ ] Extend `cmd/web-chat/web/src/ws/wsManager.ts` to consume reasoning UI events
-- [ ] Preserve snapshot rendering for `ChatMessage` entities with `role: thinking`
-- [ ] Add/update frontend tests for reasoning live-event mapping and no-placeholder behavior
+- [x] Extend `cmd/web-chat/web/src/ws/wsManager.ts` to consume reasoning UI events
+- [x] Preserve snapshot rendering for `ChatMessage` entities with `role: thinking`
+- [x] Add/update frontend tests for reasoning live-event mapping and no-placeholder behavior
+- [x] Keep the timeline auto-following incremental streaming updates instead of lagging behind long responses
 
 ### Phase 3 — validation and ticket closeout
 
-- [ ] Validate focused Go tests for the reasoning slices
-- [ ] Validate frontend checks/build for the reasoning slices
-- [ ] Validate real browser behavior with a reasoning-capable profile
-- [ ] Update the EVT-STREAM-014 diary, tasks, index, and changelog with commit-by-commit implementation evidence
+- [x] Validate focused Go tests for the reasoning slices
+- [x] Validate frontend checks/build for the reasoning slices
+- [x] Validate real browser behavior with a reasoning-capable profile
+- [x] Update the EVT-STREAM-014 diary, tasks, index, and changelog with commit-by-commit implementation evidence

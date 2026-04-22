@@ -9,6 +9,9 @@
 - Validated the ticket with `docmgr doctor` and uploaded the bundle to reMarkable.
 - Implemented the backend reasoning slice in `pinocchio`: added `cmd/web-chat/reasoning_chat_feature.go`, registered it in `main.go`, translated `EventThinkingPartial` plus `thinking-started` / `thinking-ended` / `reasoning-summary` info events into canonical `ChatReasoning*` events, projected them into durable `ChatMessage` entities with `role: thinking`, and added focused Go tests covering direct feature behavior plus app-level snapshot/websocket flows (code commit `2c7676b2910ebba0baa17626e31073b74af5f502`).
 - Decided that the first shipped slice will expose visible reasoning text only and defer final `reasoning_tokens` UI work to a follow-up slice unless browser validation reveals a stronger immediate need.
+- Implemented the frontend/live-state slice in `pinocchio`: extended `cmd/web-chat/web/src/ws/wsManager.ts` to consume `ChatReasoning*` UI events, added focused frontend tests, and then fixed the placeholder timing bug by delaying assistant/thinking entity creation until actual visible bytes arrive instead of on `ChatMessageStarted` / empty finish events (code commits `f1def467790b0f2c27f7d6615b4bf42d1c8c2105` and `8edf6d8461c97b917503d37e84aa8cd7496be442`).
+- Browser-validated the live canonical app against a real reasoning-capable profile (`gpt-5-mini`): the UI rendered separate `user`, `thinking`, and `assistant` messages, the persisted snapshot included `chat-msg-1:thinking`, and the validation artifact was saved as `reference/02-real-browser-reasoning-session-snapshot.json`.
+- Tightened streaming UX by changing `cmd/web-chat/web/src/webchat/ChatWidget.tsx` so the timeline auto-follows incremental streaming updates instead of lagging behind during long responses (code commit `61b8b9a06cb2051e0d6684f6d5d70fa800da267c`).
 
 ## 2026-04-21
 

@@ -22,16 +22,29 @@ RelatedFiles:
       Note: Backend reasoning feature implementation landed in Step 3
     - Path: ../../../../../../../pinocchio/cmd/web-chat/reasoning_chat_feature_test.go
       Note: Focused feature plus app-level reasoning tests for Step 3
+    - Path: ../../../../../../../pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx
+      Note: Auto-follow streaming timeline UX fix
+    - Path: ../../../../../../../pinocchio/cmd/web-chat/web/src/ws/wsManager.test.ts
+      Note: Frontend reasoning and no-placeholder regression tests
+    - Path: ../../../../../../../pinocchio/cmd/web-chat/web/src/ws/wsManager.ts
+      Note: Frontend live-event mapping and no-placeholder behavior for assistant/thinking messages
     - Path: ../../../../../../../pinocchio/pkg/chatapp/chat.go
-      Note: Primary backend evidence examined during the investigation
+      Note: |-
+        Primary backend evidence examined during the investigation
+        Delays empty assistant entity projection until real content arrives
+    - Path: ../../../../../../../pinocchio/pkg/chatapp/chat_test.go
+      Note: Focused projection regression test for delayed assistant creation
     - Path: ttmp/2026/04/21/EVT-STREAM-014--add-reasoning-thinking-stream-support-to-the-pinocchio-sessionstream-web-chat-example/design-doc/01-intern-guide-to-adding-reasoning-thinking-streaming-to-the-pinocchio-sessionstream-web-chat-example.md
       Note: Primary analysis/design guide this diary records
+    - Path: ttmp/2026/04/21/EVT-STREAM-014--add-reasoning-thinking-stream-support-to-the-pinocchio-sessionstream-web-chat-example/reference/02-real-browser-reasoning-session-snapshot.json
+      Note: Real gpt-5-mini validation artifact showing durable thinking entity
 ExternalSources: []
 Summary: Chronological investigation diary for the reasoning/thinking streaming ticket, including the initial evidence gathering, correction from pkg/mod to workspace Geppetto, document authoring, validation, and reMarkable delivery.
 LastUpdated: 2026-04-21T19:25:00-04:00
 WhatFor: Preserve the exact work log, commands, course corrections, and delivery steps for EVT-STREAM-014 so the next contributor can continue safely.
 WhenToUse: Read when reviewing how the reasoning-stream support ticket was investigated and documented, or when continuing with the implementation slices.
 ---
+
 
 
 
@@ -388,3 +401,195 @@ I also made the first explicit scope decision for this ticket: ship **visible re
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/reasoning_chat_feature.go`
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/reasoning_chat_feature_test.go`
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/main.go`
+
+## Step 4: Fix empty placeholder timing, finish the frontend mapping, and validate the live browser flow
+
+After the first backend slice landed, I moved to the frontend/live behavior slice. The initial browser run immediately exposed an important UX bug: even when no visible thinking text survived into the persisted snapshot, the live UI could still show an empty `thinking` card because a finish event with empty content created a local placeholder. At the same time, the user correctly pointed out the deeper issue: the canonical app was creating empty assistant and thinking messages too early, before real bytes had arrived.
+
+I treated that as a correctness issue, not a polish detail. The fix was to make both the durable projection layer and the live websocket mapper delay message creation until there is actual visible content, while still preserving streaming status updates. That change made the final browser validation much cleaner and better aligned with the intended chat UX.
+
+### Prompt Context
+
+**User prompt (verbatim):** "i think there's two things at play:
+
+- we create an empty chat message
+
+then the thinking gets created (also empty)
+there is no thinking received (or maybe its thiinking summary)
+
+then we fill back the first chat message
+
+but we should delay the creation of a message until actual bytes are received.
+
+I'm not sure if gpt-5-nano-low has thinking tokens, maybe use gpt-5-mini which definitely has some (profile wise)"
+
+**Assistant interpretation:** Finish the frontend/live slice, change the app so assistant/thinking cards are only created once real visible content arrives, and validate the canonical browser flow using a profile that reliably emits reasoning.
+
+**Inferred user intent:** The user wants the feature to feel correct in practice, not just exist architecturally. Empty placeholder cards are misleading, so the UI should only materialize messages when actual streamed content is available.
+
+**Commit (code):** 8edf6d8461c97b917503d37e84aa8cd7496be442 — "fix(web-chat): delay empty message placeholders"
+
+### What I did
+- Finished the websocket/UI-event mapping in:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/ws/wsManager.test.ts`
+- Changed assistant live-event handling so `ChatMessageStarted` updates app status but does **not** create an empty assistant card.
+- Changed reasoning live-event handling so `ChatReasoningStarted` and empty `ChatReasoningFinished` frames do **not** create empty local cards.
+- Updated `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/pkg/chatapp/chat.go` so durable `ChatMessage` entities are not projected on `ChatInferenceStarted` unless there is already visible content.
+- Preserved `prompt` on later assistant delta/final/stopped events so the assistant entity can still carry prompt metadata even when the initial empty-start event no longer creates the entity.
+- Added/updated focused tests in:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/pkg/chatapp/chat_test.go`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/ws/wsManager.test.ts`
+- Revalidated with:
+  ```bash
+  cd pinocchio && GOWORK=off go test ./pkg/chatapp ./cmd/web-chat/... -count=1
+  cd pinocchio/cmd/web-chat/web && npx vitest run src/ws/wsManager.test.ts
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  ```
+- Ran a live browser validation against `gpt-5-mini` by:
+  - starting the server with:
+    ```bash
+    cd pinocchio && GOWORK=off go run ./cmd/web-chat web-chat --addr :18116 --timeline-db /tmp/evt-stream-014-reasoning.sqlite
+    ```
+  - selecting the `gpt-5-mini` profile in the UI,
+  - sending a prompt that reliably elicited visible reasoning,
+  - confirming the page rendered separate `user`, `thinking`, and `assistant` cards,
+  - fetching the persisted snapshot:
+    ```bash
+    curl -s http://127.0.0.1:18116/api/chat/sessions/182ac951-ecc1-402a-859a-75ae5da8f184 | jq .
+    ```
+  - saving that artifact to:
+    - `reference/02-real-browser-reasoning-session-snapshot.json`
+
+### Why
+- The first backend slice proved the event architecture, but the UI still needed to behave like a polished chat experience.
+- Empty placeholder cards were actively misleading because they suggested visible reasoning had been produced when the durable snapshot said otherwise.
+- Using `gpt-5-mini` for validation matched the user’s guidance and produced a much stronger real-world proof than the earlier `gpt-5-low` run.
+
+### What worked
+- The no-placeholder rule generalized well across both assistant and thinking messages.
+- The browser validation with `gpt-5-mini` clearly showed the intended end-state:
+  - separate `user`, `thinking`, and `assistant` cards in the live UI,
+  - a persisted `chat-msg-1:thinking` snapshot entity,
+  - no empty assistant placeholder ahead of real text.
+- The final persisted snapshot artifact showed the canonical durable shape we wanted:
+  - `chat-msg-1-user`
+  - `chat-msg-1:thinking`
+  - `chat-msg-1`
+
+### What didn't work
+- My first real browser run used `gpt-5-low`, and it exposed a mismatch between the live UI and the persisted snapshot: the page showed an empty `thinking` card, but the server snapshot did not contain a `thinking` entity.
+- That happened because the frontend was still willing to upsert a `ChatReasoningFinished` entity with empty content, even though the durable projection had already avoided creating it.
+- The user’s message about delaying creation until actual bytes arrive directly pointed to the right fix.
+
+### What I learned
+- The durable snapshot path and the live websocket path can drift subtly even when they are driven by the same logical event family. Both sides need the same “no visible bytes, no message entity” rule.
+- Preserving metadata like `prompt` on later assistant delta/final events is important once the initial started event stops owning entity creation.
+
+### What was tricky to build
+- The subtle part was distinguishing **status changes** from **entity creation**. We still want the app to know that a response is streaming, but we do not want that fact alone to create a visible card.
+- I solved that by keeping `ChatMessageStarted` and `ChatReasoningStarted` as canonical signals while making the projection/mapping layers treat them as status-only unless actual content is present.
+- Another sharp edge was browser validation itself: `gpt-5-low` did not reliably produce visible reasoning for the chosen prompt, while `gpt-5-mini` did.
+
+### What warrants a second pair of eyes
+- Whether assistant prompt metadata should remain on the final assistant entity long-term, or whether it belongs in a different debug/metadata lane.
+- Whether there are any remaining race conditions where a provider might emit a finish/stop without prior visible content and still expect a visible card.
+- Whether the chosen prompting/profile combination for browser validation should be recorded as a reusable playbook in a separate note later.
+
+### What should be done in the future
+- If we later expose `reasoning_tokens`, attach them to the final thinking entity or a card footer rather than reviving placeholder-first behavior.
+- Optionally add a tiny browser-playbook doc for “how to validate reasoning in web-chat with gpt-5-mini”.
+
+### Code review instructions
+- Review in this order:
+  1. `pinocchio/pkg/chatapp/chat.go`
+  2. `pinocchio/pkg/chatapp/chat_test.go`
+  3. `pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
+  4. `pinocchio/cmd/web-chat/web/src/ws/wsManager.test.ts`
+  5. `le-chat/.../reference/02-real-browser-reasoning-session-snapshot.json`
+- Validate with:
+  ```bash
+  cd pinocchio && GOWORK=off go test ./pkg/chatapp ./cmd/web-chat/... -count=1
+  cd pinocchio/cmd/web-chat/web && npx vitest run src/ws/wsManager.test.ts && npm run check && npm run build
+  ```
+- Then do one real browser run with `gpt-5-mini` and confirm the final snapshot contains a `thinking` entity.
+
+### Technical details
+- Real browser validation page snapshot showing visible thinking:
+  - `.playwright-mcp/page-2026-04-22T04-44-40-726Z.yml`
+- Real persisted snapshot artifact:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/le-chat/ttmp/2026/04/21/EVT-STREAM-014--add-reasoning-thinking-stream-support-to-the-pinocchio-sessionstream-web-chat-example/reference/02-real-browser-reasoning-session-snapshot.json`
+- Files changed in this step:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/pkg/chatapp/chat.go`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/pkg/chatapp/chat_test.go`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/ws/wsManager.ts`
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/ws/wsManager.test.ts`
+
+## Step 5: Make the timeline auto-follow live streaming updates
+
+After the visible reasoning slice was working, the next UI issue was subtler: the timeline could lag behind the actively streaming response because the auto-scroll effect only reacted to coarse entity-count changes. That meant long incremental updates could keep growing while the viewport trailed a bit behind.
+
+I fixed that by moving the timeline follow behavior closer to render-time: use a layout effect, schedule the scroll with `requestAnimationFrame`, and prefer non-animated scrolling while streaming so the viewport keeps up with fast token updates instead of slowly animating behind them.
+
+### Prompt Context
+
+**User prompt (verbatim):** "can we make sure that we follow along as it scrolls the response, it seems like it was lagging a bit behind in the UI"
+
+**Assistant interpretation:** Improve the chat timeline auto-scroll behavior so the viewport stays pinned to the latest streamed content during long responses.
+
+**Inferred user intent:** The user wants the browser experience to feel live and trustworthy; if the viewport lags behind the newest streamed tokens, the response feels broken even when the backend is correct.
+
+**Commit (code):** 61b8b9a06cb2051e0d6684f6d5d70fa800da267c — "fix(web-chat): auto-follow streaming responses"
+
+### What I did
+- Updated `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`.
+- Replaced the old entity-count-only auto-scroll effect with a layout effect that runs on each render.
+- Scheduled the scroll with `window.requestAnimationFrame(...)` so it follows the latest DOM layout.
+- Used `behavior: "auto"` while streaming and `behavior: "smooth"` once the stream settles, so active token updates do not lag behind an in-flight animation.
+- Revalidated with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  ```
+
+### Why
+- The prior implementation only reacted when the entity count changed, which is too coarse for streaming updates where one message entity receives many content patches.
+- Smooth scrolling during active streaming can visually lag because the browser is always animating toward an older target while new content keeps arriving.
+
+### What worked
+- The change was very small and isolated to one React component.
+- Frontend checks stayed clean after the change.
+- The updated behavior matches the user’s description of what the UI should do during streaming: keep following the latest response instead of trailing behind it.
+
+### What didn't work
+- N/A beyond the underlying lag the user reported.
+
+### What I learned
+- Streaming UX problems often come from effects that depend on the wrong state granularity. Entity-count changes are not enough when the important change is repeated content growth inside one entity.
+
+### What was tricky to build
+- The main tradeoff was between “always follow the stream” and “do not create more jank with over-animated scrolling.”
+- Using a layout effect plus `requestAnimationFrame` let the scroll run after React committed the newest DOM, and switching to `behavior: "auto"` while streaming avoids the laggy feel caused by repeated smooth-scroll animations.
+
+### What warrants a second pair of eyes
+- Whether we eventually want a smarter “follow unless the user manually scrolled away” rule instead of unconditional follow-on-render.
+- Whether extremely long conversations need a more targeted dependency strategy if unconditional follow ever becomes too aggressive.
+
+### What should be done in the future
+- If users want to inspect older content during streaming, add a manual “pause auto-follow” behavior later.
+- If needed, add a small frontend test harness around auto-follow behavior in a future UI-focused ticket.
+
+### Code review instructions
+- Review `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx` only.
+- Validate with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  ```
+- Then do one manual browser run with a long streamed response and confirm the viewport stays pinned to the latest content.
+
+### Technical details
+- File changed in this step:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+- Core implementation details:
+  - `useLayoutEffect(...)` instead of a coarse `useEffect(...)` tied only to entity count
+  - `requestAnimationFrame(...)` to follow after DOM updates
+  - `behavior: "auto"` while `app.status === "streaming"` or the last entity is still streaming
