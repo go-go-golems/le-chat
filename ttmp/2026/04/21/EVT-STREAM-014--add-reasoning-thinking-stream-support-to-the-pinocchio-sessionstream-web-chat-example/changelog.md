@@ -12,6 +12,7 @@
 - Implemented the frontend/live-state slice in `pinocchio`: extended `cmd/web-chat/web/src/ws/wsManager.ts` to consume `ChatReasoning*` UI events, added focused frontend tests, and then fixed the placeholder timing bug by delaying assistant/thinking entity creation until actual visible bytes arrive instead of on `ChatMessageStarted` / empty finish events (code commits `f1def467790b0f2c27f7d6615b4bf42d1c8c2105` and `8edf6d8461c97b917503d37e84aa8cd7496be442`).
 - Browser-validated the live canonical app against a real reasoning-capable profile (`gpt-5-mini`): the UI rendered separate `user`, `thinking`, and `assistant` messages, the persisted snapshot included `chat-msg-1:thinking`, and the validation artifact was saved as `reference/02-real-browser-reasoning-session-snapshot.json`.
 - Tightened streaming UX by changing `cmd/web-chat/web/src/webchat/ChatWidget.tsx` so the timeline auto-follows incremental streaming updates instead of lagging behind during long responses (code commit `61b8b9a06cb2051e0d6684f6d5d70fa800da267c`).
+- Refined the auto-follow behavior after additional user feedback that it was still reacting more to whole-message changes than text growth: `ChatWidget.tsx` now also watches live DOM text mutations in the timeline subtree and re-pins the scroll container to the bottom while streaming (code commit `8a51780bae74b5b9f30c1f4b0a2379763d0d88e8`).
 
 ## 2026-04-21
 

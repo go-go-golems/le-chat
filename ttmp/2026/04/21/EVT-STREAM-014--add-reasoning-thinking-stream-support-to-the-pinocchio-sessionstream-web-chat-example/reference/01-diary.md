@@ -591,5 +591,74 @@ I fixed that by moving the timeline follow behavior closer to render-time: use a
   - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
 - Core implementation details:
   - `useLayoutEffect(...)` instead of a coarse `useEffect(...)` tied only to entity count
-  - `requestAnimationFrame(...)` to follow after DOM updates
-  - `behavior: "auto"` while `app.status === "streaming"` or the last entity is still streaming
+  - direct bottom-pinning of the scroll container during render-time updates
+  - follow-on-render behavior for streaming content in the main scroll container
+
+## Step 6: Refine auto-follow so it reacts to text mutations, not just coarse render changes
+
+After the first auto-follow patch, the user reported that the UI still seemed to follow whole-message changes better than incremental text growth. That was a good catch: even when React is re-rendering, long markdown/text streams can still feel like they lag if we only rely on render-time scroll nudges. I treated that as a second, narrower UX bug and hardened the solution.
+
+The refinement was to keep the basic layout-time scroll pinning, but also observe live DOM mutations inside the timeline subtree. That way, if the visible text body grows during streaming, the scroll container gets re-pinned immediately off the actual DOM change rather than only from a coarser component-level signal.
+
+### Prompt Context
+
+**User prompt (verbatim):** "it doesn't scroll with text, only with messages, it seems"
+
+**Assistant interpretation:** The first auto-follow change was not sufficient; make the follow behavior respond to incremental text growth inside an existing message, not only to whole-message additions.
+
+**Inferred user intent:** The user wants the viewport to track the actual streamed text as it expands, so the UI feels live throughout the response instead of only jumping when a new message boundary appears.
+
+**Commit (code):** 8a51780bae74b5b9f30c1f4b0a2379763d0d88e8 — "fix(web-chat): follow text updates while streaming"
+
+### What I did
+- Updated `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx` again.
+- Kept the layout-time scroll pinning on the main scroll container.
+- Added a `MutationObserver` on the timeline subtree so text/DOM growth during streaming triggers another scroll-to-bottom.
+- Revalidated frontend hygiene with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  ```
+
+### Why
+- The first patch improved the situation, but the user’s report suggested the UI still was not following the actual streamed text closely enough.
+- Observing the DOM subtree is a more direct signal for “visible content just changed” than relying only on higher-level render triggers.
+
+### What worked
+- The fix stayed localized to one frontend file.
+- Frontend checks continued to pass after the refinement.
+- The new approach is more directly aligned with the user’s bug report because it keys off text mutation in the rendered timeline itself.
+
+### What didn't work
+- The first auto-follow attempt was not strong enough. Even though it improved the implementation shape, it still did not fully satisfy the user’s observed behavior.
+
+### What I learned
+- “Auto-follow the response” is really a DOM-growth problem, not only a state-update problem. If the visible content expands inside an existing message, the scroll behavior needs to respond to that exact phenomenon.
+
+### What was tricky to build
+- The tricky part was that the bug report was about perceived behavior rather than a clean failing unit test. I had to translate “it only follows messages, not text” into a more concrete mechanism.
+- The resulting approach uses both React-time and DOM-time signals: render-time pinning plus a mutation observer for actual text growth.
+
+### What warrants a second pair of eyes
+- Whether the mutation-observer approach should eventually be gated behind a “user is near bottom” condition to avoid fighting manual scrolling.
+- Whether very high-frequency mutation bursts should be coalesced later if performance ever becomes an issue.
+
+### What should be done in the future
+- If users want to read older content during streaming, add an explicit “pause auto-follow” affordance.
+- If needed, add a dedicated UI test harness around scrolling behavior in a future frontend-focused ticket.
+
+### Code review instructions
+- Review only:
+  - `pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+- Validate with:
+  ```bash
+  cd pinocchio/cmd/web-chat/web && npm run check && npm run build
+  ```
+- Then verify manually in the browser that long streamed responses keep the viewport pinned to the newest text.
+
+### Technical details
+- File changed in this step:
+  - `/home/manuel/workspaces/2026-04-07/extract-webchat/pinocchio/cmd/web-chat/web/src/webchat/ChatWidget.tsx`
+- Core implementation details:
+  - direct scroll pinning on the main scroll container
+  - `MutationObserver` attached to the timeline subtree
+  - bottom follow now reacts to text mutation, not only coarse message-level change
